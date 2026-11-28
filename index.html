@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-build="e7ddb753dc" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="vi" data-build="21b7e4339d" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Contract Pro</title>
 <meta name="theme-color" content="#efeee7">
@@ -729,7 +729,7 @@ tbody tr:hover{background:var(--surface-2)}
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts"></div>
 <script>
-window.CMP_BUILD = "e7ddb753dc";
+window.CMP_BUILD = "21b7e4339d";
 window.CMP_API_URL = "https://script.google.com/macros/s/AKfycbzIXM_b0CbZELvNOamNOFe6tr680EO6qqebVB4QXlrVix1IrsRdfrxKp_sfOFSerFnB0g/exec";
 window.google = { script: { get run() {
   let ok = function () {}, fail = function () {};
@@ -3045,12 +3045,20 @@ async function showLogin(msg, okMsg) {
   AUTH_SHOWN = true; S.boot = null; closeModal();
   document.body.classList.add('auth-mode');
   const root = qs('#authRoot');
-  let info = {};
-  try { info = await new Promise((res, rej) => google.script.run.withSuccessHandler(r => res(r && r.success ? r.data : {})).withFailureHandler(rej).api('authInfo', {}, '')); } catch (e) { /* dùng mặc định */ }
-  info.logo = await loadLogo(info.logo_ver);
+  // Hiện form đăng nhập NGAY với tên/logo đơn vị đã lưu lần trước; thông tin mới từ máy chủ cập nhật sau.
+  const brandHtml = i => `${i.logo ? `<img src="${esc(i.logo)}" alt="">` : DEFAULT_LOGO}<div><b>${esc(i.org_name || 'Contract Pro')}</b><small>Quản lý hợp đồng tập đoàn</small></div>`;
+  let info = {}; try { info = JSON.parse(localStorage.getItem('cmp-auth-info') || '{}') || {}; } catch (e) {}
+  try { const c = JSON.parse(localStorage.getItem(LOGO_KEY) || 'null'); if (c && c.ver === info.logo_ver) info.logo = c.logo; } catch (e) {}
+  new Promise((res, rej) => google.script.run.withSuccessHandler(r => res(r && r.success ? r.data : {})).withFailureHandler(rej).api('authInfo', {}, ''))
+    .then(async fresh => {
+      try { localStorage.setItem('cmp-auth-info', JSON.stringify({org_name: fresh.org_name || '', logo_ver: fresh.logo_ver || ''})); } catch (e) {}
+      if (fresh.org_name === info.org_name && fresh.logo_ver === info.logo_ver) return;
+      fresh.logo = await loadLogo(fresh.logo_ver);
+      const el = qs('#authRoot .auth-brand'); if (el) el.innerHTML = brandHtml(fresh);
+    }).catch(() => {});
   let remembered = ''; try { remembered = localStorage.getItem('cmp-last-user') || ''; } catch (e) {}
   root.innerHTML = `<div class="auth-wrap"><form class="auth-card" id="loginForm" novalidate>
-    <div class="auth-brand">${info.logo ? `<img src="${esc(info.logo)}" alt="">` : DEFAULT_LOGO}<div><b>${esc(info.org_name || 'Contract Pro')}</b><small>Quản lý hợp đồng tập đoàn</small></div></div>
+    <div class="auth-brand">${brandHtml(info)}</div>
     <h1>Đăng nhập</h1><p class="muted">Dùng tên đăng nhập (hoặc email) và mật khẩu do Quản trị hệ thống cấp.</p>
     <label class="auth-f"><span>Tên đăng nhập hoặc email</span><input class="f" id="lgUser" autocomplete="username" autocapitalize="off" spellcheck="false" value="${esc(remembered)}" required></label>
     <label class="auth-f"><span>Mật khẩu</span><div class="pw"><input class="f" id="lgPass" type="password" autocomplete="current-password" required><button type="button" class="pw-eye" id="lgEye" aria-label="Hiện mật khẩu">${icon('key')}</button></div></label>

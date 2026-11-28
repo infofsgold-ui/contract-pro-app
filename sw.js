@@ -1,6 +1,6 @@
-// Service worker – Contract Pro (bản dựng e7ddb753dc). Chỉ lưu GIAO DIỆN trên máy; KHÔNG lưu dữ liệu:
+// Service worker – Contract Pro (bản dựng 21b7e4339d). Chỉ lưu GIAO DIỆN trên máy; KHÔNG lưu dữ liệu:
 // lời gọi API tới script.google.com không đi qua đây.
-const CACHE = 'cmp-e7ddb753dc';
+const CACHE = 'cmp-21b7e4339d';
 const SHELL = ["./","index.html","manifest.webmanifest","icon-32.png","icon-64.png","icon-180.png","icon-192.png","icon-512.png"];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
