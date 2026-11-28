@@ -1,0 +1,17 @@
+// Service worker – Contract Pro (bản dựng e7ddb753dc). Chỉ lưu GIAO DIỆN trên máy; KHÔNG lưu dữ liệu:
+// lời gọi API tới script.google.com không đi qua đây.
+const CACHE = 'cmp-e7ddb753dc';
+const SHELL = ["./","index.html","manifest.webmanifest","icon-32.png","icon-64.png","icon-180.png","icon-192.png","icon-512.png"];
+self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); });
+self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener('fetch', e => {
+  const u = new URL(e.request.url);
+  if (e.request.method !== 'GET' || u.origin !== location.origin) return;
+  // Mở ngay bản đã lưu, đồng thời tải bản mới về cho lần mở sau.
+  const key = e.request.mode === 'navigate' ? 'index.html' : e.request;
+  e.respondWith(caches.open(CACHE).then(c => c.match(key).then(hit => {
+    const net = fetch(e.request).then(r => { if (r.ok && !r.redirected) c.put(key, r.clone()); return r; });
+    if (hit) net.catch(() => {});
+    return hit || net;
+  })));
+});
