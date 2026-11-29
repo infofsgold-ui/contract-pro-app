@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-build="e9ddddcad4" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="vi" data-build="a052d5c6b9" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Contract Pro</title>
 <meta name="theme-color" content="#efeee7">
@@ -794,7 +794,7 @@ tbody tr:hover{background:var(--surface-2)}
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts"></div>
 <script>
-window.CMP_BUILD = "e9ddddcad4";
+window.CMP_BUILD = "a052d5c6b9";
 window.CMP_API_URL = "https://script.google.com/macros/s/AKfycbzIXM_b0CbZELvNOamNOFe6tr680EO6qqebVB4QXlrVix1IrsRdfrxKp_sfOFSerFnB0g/exec";
 window.google = { script: { get run() {
   let ok = function () {}, fail = function () {};
@@ -1514,7 +1514,7 @@ PAGES.contracts = function () {
       {h:'Nhà cung cấp', f:c => esc(L.supplier(c.supplier_id))},
       {h:'Giá trị điều chỉnh', num:1, f:c => M(c.contract_value)},
       {h:'Nghiệm thu', w:'170px', f:c => progressCell(c.accepted_value, c.contract_value)},
-      {h:'Trạng thái', f:c => pill(c.status)},
+      {h:'Trạng thái', f:c => contractPill(c, true)},
       {h:'', f:c => submitBtn('CONTRACT', c)}
     ], rows, {onRow: 1, empty: ui.q || ui.status || ui.company ? 'Không có hợp đồng phù hợp bộ lọc.' : 'Chưa có hợp đồng nào.'})
       + pagerHtml(rows.length, all.length, 'cmore');
@@ -1560,9 +1560,9 @@ PAGES.contract = async function (id) {
       <div style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap">
         <div><button class="btn sm ghost" onclick="go('contracts')">${icon('back')} Danh sách</button>
           <h1>${esc(c.contract_code)} · ${esc(c.contract_name)}</h1>
-          <div class="meta"><span>${pill(c.status)}</span><span>NCC: <b>${esc(c.supplier_name)}</b></span><span>Dự án: <b>${esc(c.project_name)}</b></span><span>Pháp nhân: <b>${esc(c.company_name)}</b></span></div></div>
+          <div class="meta"><span>${contractPill(c, false)}</span><span>NCC: <b>${esc(c.supplier_name)}</b></span><span>Dự án: <b>${esc(c.project_name)}</b></span><span>Pháp nhân: <b>${esc(c.company_name)}</b></span></div></div>
         <div class="actions" style="align-items:flex-start">
-          ${submitBtn('CONTRACT', c)}${pendingC ? '<span class="pill warn">Đang chờ duyệt</span>' : ''}
+          ${submitBtn('CONTRACT', c)}${pendingC && ((S.boot.workflow.WAIT || {})['CONTRACT|' + id] || []).length ? `<span class="muted small" style="align-self:center">Chờ: ${esc(S.boot.workflow.WAIT['CONTRACT|' + id].join(', '))}</span>` : ''}
           ${canRole('CONTRACT') && !pendingC && (isOpen || S.boot.user.role === 'ADMIN') ? `<button class="btn ghost" onclick="editContract()">${icon('edit')} Sửa hợp đồng</button>` : ''}
           ${isOpen && canRole('CONTRACT') ? `<button class="btn ghost" onclick="newAppendix('${esc(id)}')">${icon('plus')} Phụ lục</button>` : ''}
           ${isOpen && approvedC && canRole('CONTRACT') ? `<button class="btn ghost" onclick="newAcceptance('${esc(id)}')">${icon('plus')} Nghiệm thu</button>` : ''}
@@ -1660,6 +1660,15 @@ const PAY_ST = {DRAFT: ['Nháp', 'neu'], PENDING: ['Chờ duyệt', 'warn'], APP
 const isIn = dir => String(dir || 'OUT').toUpperCase() === 'IN';
 const dirOfC = cid => (L.contract(cid) || {}).contract_direction || 'OUT';
 const PAY_ST_IN = Object.assign({}, PAY_ST, {APPROVED: ['Chờ thu', 'ok'], PART_PAID: ['Thu một phần', 'vio'], PAID: ['Đã thu', 'info']});
+// Trạng thái HĐ kèm tình trạng duyệt: Nháp đang chờ duyệt → "Chờ duyệt"; Nháp do bị trả lại / từ chối → ghi rõ.
+function contractPill(c, withSub) {
+  const wf = (S.boot && S.boot.workflow) || {}, k = 'CONTRACT|' + c.contract_id;
+  if ((wf.ACTIVE || {})[k]) { const w = (wf.WAIT || {})[k] || [];
+    return `<span class="pill warn">Chờ duyệt</span>${withSub && w.length ? `<div class="sub">Chờ: ${esc(w.join(', '))}</div>` : ''}`; }
+  const l = (wf.LAST || {})[k];
+  if (l && ['DRAFT','HANDOVER'].includes(c.status)) return `<span class="pill ${l.d === 'REJECTED' ? 'bad' : 'warn'}" title="${esc(l.by + (l.c ? ': ' + l.c : ''))}">${l.d === 'REJECTED' ? 'Bị từ chối' : 'Bị trả lại'}</span>${withSub ? `<div class="sub">${esc(l.by)}${l.c ? ' – ' + esc(l.c) : ''}</div>` : ''}`;
+  return pill(c.status);
+}
 const payPill = (st, dir) => { const T = isIn(dir) ? PAY_ST_IN : PAY_ST; return T[st] ? `<span class="pill ${T[st][1]}">${T[st][0]}</span>` : pill(st); };
 const dirTag = dir => isIn(dir) ? '<span class="dir-tag in" title="Đề nghị THU – hợp đồng đầu vào (CĐT / Tổng thầu trả cho mình)">THU</span>' : '<span class="dir-tag out" title="Đề nghị CHI – hợp đồng đầu ra (mình trả NCC / thầu phụ)">CHI</span>';
 function paymentTable(rows, tx, inContract, ctxDir) {
