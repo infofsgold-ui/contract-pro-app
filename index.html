@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-build="8a662ee018" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="vi" data-build="3c7de8f664" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Contract Pro</title>
 <meta name="theme-color" content="#efeee7">
@@ -805,7 +805,7 @@ tbody tr:hover{background:var(--surface-2)}
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts"></div>
 <script>
-window.CMP_BUILD = "8a662ee018";
+window.CMP_BUILD = "3c7de8f664";
 window.CMP_API_URL = "https://script.google.com/macros/s/AKfycbzIXM_b0CbZELvNOamNOFe6tr680EO6qqebVB4QXlrVix1IrsRdfrxKp_sfOFSerFnB0g/exec";
 window.google = { script: { get run() {
   let ok = function () {}, fail = function () {};
@@ -823,6 +823,8 @@ window.google = { script: { get run() {
   return r;
 } } };
 // Link đặt lại mật khẩu (?reset=…) đã được Index đọc vào RESET_TOKEN → xóa khỏi thanh địa chỉ.
+// Link duyệt trong email (?duyet=<loại>~<mã>) → giữ lại để mở hồ sơ sau khi đăng nhập.
+try { var dm = location.search.match(/[?&]duyet=([^&]+)/); if (dm) sessionStorage.setItem('cmp-review', decodeURIComponent(dm[1])); } catch (e) {}
 if (location.search) try { history.replaceState(null, '', location.pathname); } catch (e) {}
 // Lưu sẵn giao diện trên máy (service worker). Có bản mới → báo "Tải lại".
 if ('serviceWorker' in navigator) window.addEventListener('load', function () {
@@ -3702,7 +3704,28 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') closeModal();
 });
 
+// Link "Mở hồ sơ để duyệt" trong email: ?duyet=<loại>~<mã> (Pages lưu vào sessionStorage trước khi xóa khỏi địa chỉ).
+// Giữ qua bước đăng nhập; mở đúng hồ sơ trong "Chờ tôi duyệt".
+function reviewTarget() {
+  let v = '';
+  try { const m = location.search.match(/[?&]duyet=([^&]+)/); if (m) { v = decodeURIComponent(m[1]); sessionStorage.setItem('cmp-review', v); history.replaceState(null, '', location.pathname); } } catch (e) {}
+  try { v = v || sessionStorage.getItem('cmp-review') || ''; } catch (e) {}
+  return v;
+}
+function openReviewLink() {
+  const v = reviewTarget(); if (!v) return false;
+  try { sessionStorage.removeItem('cmp-review'); } catch (e) {}
+  const [type, id] = v.split('~');
+  const a = (S.boot.approvals || []).find(x => x.entity_type === type && x.entity_id === id);
+  if (a) { (S.ui.approvals = S.ui.approvals || {}).sel = a.approval_id; go('approvals');
+    setTimeout(() => { const el = qs('#il .inbox-item.on'); if (el) el.scrollIntoView({block: 'nearest'}); if (matchMedia('(max-width:760px)').matches && qs('#idt')) qs('#idt').scrollIntoView({block: 'start'}); }, 50);
+    return true; }
+  toast('Hồ sơ trong email không còn chờ bạn duyệt (đã được xử lý, đã chuyển người khác hoặc bạn không có quyền).', true);
+  if (type === 'CONTRACT' && L.contract(id)) go('contract', id); else go('approvals');
+  return true;
+}
 async function boot() {
+  reviewTarget();
   setThemeIcon();
   if (window.RESET_TOKEN) { const tk = window.RESET_TOKEN; window.RESET_TOKEN = ''; return showResetPassword(tk); }
   if (!Tok.get()) return showLogin('');
@@ -3717,7 +3740,7 @@ async function boot() {
       renderChrome(); return changePasswordForm(true);
     }
     applyCore(core); S.presence = null; renderChrome(); applyLogo(); skeletonPage();
-    applyData(await dataP); renderChrome(); go('dashboard'); pollPresence();
+    applyData(await dataP); renderChrome(); if (!openReviewLink()) go('dashboard'); pollPresence();
   }
   catch (e) {
     if (e.code === 'AUTH') return; // đã chuyển sang màn hình đăng nhập
