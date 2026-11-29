@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-build="4f0c55f693" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="vi" data-build="33cc4f71ae" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Contract Pro</title>
 <meta name="theme-color" content="#efeee7">
@@ -604,6 +604,7 @@ tbody tr:hover{background:var(--surface-2)}
 .dir-tag{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.04em;border-radius:5px;padding:1px 5px;vertical-align:1px}
 .dir-tag.in{background:var(--vio-soft);color:var(--vio)}.dir-tag.out{background:var(--surface-3);color:var(--text-2)}
 .dir-tag.sm{font-size:9.5px;padding:0 4px}
+.btn.del-btn{color:var(--bad)}.btn.del-btn:hover{border-color:var(--bad)}
 .dir-tag.adv{background:var(--warn-soft);color:var(--warn)}
 .sec-label{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:16px 2px 8px;font-weight:600}
 .kpis.recv .kpi:first-child{background:var(--surface);color:var(--text)}
@@ -803,7 +804,7 @@ tbody tr:hover{background:var(--surface-2)}
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts"></div>
 <script>
-window.CMP_BUILD = "4f0c55f693";
+window.CMP_BUILD = "33cc4f71ae";
 window.CMP_API_URL = "https://script.google.com/macros/s/AKfycbzIXM_b0CbZELvNOamNOFe6tr680EO6qqebVB4QXlrVix1IrsRdfrxKp_sfOFSerFnB0g/exec";
 window.google = { script: { get run() {
   let ok = function () {}, fail = function () {};
@@ -997,6 +998,11 @@ const ST = {
 };
 const pill = s => { const m = ST[s] || [s || '—', 'neu']; return `<span class="pill ${m[1]}">${esc(m[0])}</span>`; };
 // Nhãn trạng thái riêng cho danh mục (ACTIVE của danh mục khác ACTIVE của hợp đồng).
+// Ô CHỌN chỉ hiện mục đang dùng (pháp nhân / NCC / loại HĐ: ACTIVE; dự án: chưa đóng), riêng mục đang được chọn vẫn giữ.
+// Tên mục đã ngừng dùng vẫn hiển thị bình thường trên hồ sơ cũ (L.company, L.project…).
+const isLiveCat = (r, project) => project ? !['CLOSED','INACTIVE'].includes(r.status) : r.status === 'ACTIVE';
+const liveList = (list, project, ...keep) => (list || []).filter(r => isLiveCat(r, project) || keep.some(k => k != null && k !== '' &&
+  String(k).split(',').map(x => x.trim()).includes(String(project ? r.project_id : r.company_id))));
 const CAT_ST = { ACTIVE:['Đang dùng','ok'], INACTIVE:['Ngừng dùng','neu'], PREPARATION:['Chuẩn bị','vio'], SUSPENDED:['Tạm dừng','warn'], CLOSED:['Đã đóng','neu'] };
 const catPill = (s, proj) => { const m = (proj && s === 'ACTIVE') ? ['Đang triển khai','ok'] : (CAT_ST[s] || [s || '—','neu']); return `<span class="pill ${m[1]}">${esc(m[0])}</span>`; };
 const ENTITY = { CONTRACT:'Hợp đồng', CONTRACT_APPENDIX:'Phụ lục', ACCEPTANCE:'Nghiệm thu', PAYMENT_REQUEST:'Đề nghị thanh toán', WARRANTY_RELEASE:'Giải tỏa bảo hành' };
@@ -1530,7 +1536,7 @@ PAGES.contracts = function () {
     <div class="toolbar">
       <label class="search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="cq" placeholder="Số / tên HĐ, MST, gói thầu, NCC…" value="${esc(ui.q)}"></label>
       <select class="f" id="cst"><option value="">Mọi trạng thái</option>${['DRAFT','HANDOVER','ACTIVE','COMPLETED','TERMINATED','CLOSED'].map(s => `<option value="${s}" ${ui.status === s ? 'selected' : ''}>${ST[s][0]}</option>`).join('')}</select>
-      <select class="f" id="cco"><option value="">Mọi công ty</option>${(S.boot.lookups.companies || []).map(c => `<option value="${esc(c.company_id)}" ${ui.company === c.company_id ? 'selected' : ''}>${esc(c.company_name)}</option>`).join('')}</select>
+      <select class="f" id="cco"><option value="">Mọi công ty</option>${liveList(S.boot.lookups.companies, false, ui.company).map(c => `<option value="${esc(c.company_id)}" ${ui.company === c.company_id ? 'selected' : ''}>${esc(c.company_name)}</option>`).join('')}</select>
       <span class="muted small" id="ccount" style="margin-left:auto"></span>
     </div>
     <div id="clist"></div>
@@ -2010,12 +2016,14 @@ PAGES.catalog = function (table) {
       {h:'Số HĐ', num:1, f:r => `<span class="num">${cfg.usage(r)}</span>`},
       {h:'Trạng thái', f:r => catPill(r.status, cfg.proj)},
       {h:'', f:r => canEdit ? `<button class="btn sm ghost" data-edit="${esc(r[cfg.key])}">${icon('edit')} Sửa</button>
-        ${r.status === 'ACTIVE' ? `<button class="btn sm ghost" data-off="${esc(r[cfg.key])}">Ngừng dùng</button>` : `<button class="btn sm ghost" data-on="${esc(r[cfg.key])}">Dùng lại</button>`}` : ''}
+        ${r.status === 'ACTIVE' ? `<button class="btn sm ghost" data-off="${esc(r[cfg.key])}">Ngừng dùng</button>` : `<button class="btn sm ghost" data-on="${esc(r[cfg.key])}">Dùng lại</button>`}
+        ${S.boot.user.role === 'ADMIN' && !cfg.usage(r) ? `<button class="btn sm ghost del-btn" data-del="${esc(r[cfg.key])}" title="Xóa hẳn khỏi danh mục (chỉ khi chưa dùng ở đâu)">${icon('x')} Xóa</button>` : ''}` : ''}
     ]), rows, {empty: ui.q || ui.status ? 'Không có mục phù hợp bộ lọc.' : 'Danh mục đang trống.'});
     const find = id => cfg.rows().find(r => String(r[cfg.key]) === id);
     qsa('[data-edit]', qs('#kl')).forEach(b => b.onclick = () => editCatalog(table, find(b.dataset.edit)));
     qsa('[data-off]', qs('#kl')).forEach(b => b.onclick = () => setCatalogStatus(table, find(b.dataset.off), table === 'DM_PROJECT' ? 'CLOSED' : 'INACTIVE'));
     qsa('[data-on]', qs('#kl')).forEach(b => b.onclick = () => setCatalogStatus(table, find(b.dataset.on), 'ACTIVE'));
+    qsa('[data-del]', qs('#kl')).forEach(b => b.onclick = () => deleteCatalog(table, find(b.dataset.del)));
   };
   qs('#kq').oninput = e => { ui.q = e.target.value; draw(); };
   qsa('#ks button').forEach(b => b.onclick = () => { ui.status = b.dataset.s; qsa('#ks button').forEach(x => x.classList.toggle('on', x === b)); draw(); });
@@ -2041,6 +2049,14 @@ function setCatalogStatus(table, rec, status) {
       : `Mục sẽ không còn được chọn khi tạo hợp đồng mới. ${used ? used + ' hợp đồng hiện có vẫn giữ nguyên liên kết.' : ''} Dữ liệu không bị xóa.`}</p>`,
     status === 'ACTIVE' ? 'Dùng lại' : 'Ngừng sử dụng',
     async () => { await callApi('saveCatalog', {table, record: {[cfg.key]: rec[cfg.key], status}}); await refresh('Đã cập nhật trạng thái.'); });
+}
+// Xóa hẳn một mục danh mục (Quản trị): máy chủ chỉ cho xóa khi mục chưa được dùng ở đâu (hợp đồng, dự án,
+// tài khoản ngân hàng, hóa đơn, phạm vi người dùng…); có ghi nhật ký. Mục đã dùng → chỉ Ngừng dùng.
+function deleteCatalog(table, rec) {
+  const cfg = CATS[table];
+  confirmBox('Xóa hẳn khỏi danh mục?',
+    `<p style="margin:0"><b>${esc(rec[cfg.code])} – ${esc(rec[cfg.name])}</b></p><p class="muted small">Xóa vĩnh viễn, <b>không hoàn tác</b>. Chỉ xóa được khi mục chưa được dùng ở hợp đồng, dự án, tài khoản ngân hàng, hóa đơn hay phạm vi người dùng. Nếu đã dùng, hãy chọn Ngừng dùng.</p>`,
+    'Xóa', async () => { await callApi('deleteCatalog', {table, id: rec[cfg.key]}); await refresh('Đã xóa ' + (rec[cfg.name] || rec[cfg.code]) + ' khỏi danh mục.'); });
 }
 const table_ = (c, r, o) => table(c, r, o);
 
@@ -2139,7 +2155,7 @@ PAGES.reports = async function (tab) {
   // Danh sách đề nghị (cho ô chọn "đợt này") tải song song với báo cáo – không bắt người dùng chờ hai lần.
   let reqs = S.cache.PAYMENT_REQUEST || [];
   const reqsP = S.cache.PAYMENT_REQUEST ? null : list('PAYMENT_REQUEST').catch(() => []);
-  const projOpts = () => (lk.projects || []).filter(p => !ui.company || p.company_id === ui.company);
+  const projOpts = () => liveList(lk.projects, true, ui.project).filter(p => !ui.company || p.company_id === ui.company);
   const reqOpts = () => reqs.filter(r => !['REJECTED','CANCELLED'].includes(r.status) && (!ui.project || (L.contract(r.contract_id) || {}).project_id === ui.project))
     .sort((a, b) => String(b.request_date).localeCompare(String(a.request_date)));
   qs('#content').innerHTML = `
@@ -2148,7 +2164,7 @@ PAGES.reports = async function (tab) {
     <p>${tab === 'summary' ? 'Tổng hợp theo hạng mục chi phí – in kèm đề nghị thanh toán.' : 'Chi tiết từng hợp đồng đầu vào và đầu ra.'} Số liệu lấy từ giá trị hợp đồng, phụ lục đã duyệt, nghiệm thu đã duyệt, các khoản tạm ứng / thanh toán và đề nghị thanh toán.</p></div>
     <div class="actions"><button class="btn ghost" id="rpXlsx">${icon('download')} Xuất Excel</button><button class="btn" id="rpPrint">${icon('file')} In báo cáo</button></div></div>
   <div class="card no-print"><div class="toolbar rp-filter">
-    <label>Pháp nhân<select class="f" id="rfCo"><option value="">Tất cả</option>${(lk.companies || []).map(c => `<option value="${esc(c.company_id)}" ${ui.company === c.company_id ? 'selected' : ''}>${esc(c.company_code || c.company_id)} – ${esc(c.company_name)}</option>`).join('')}</select></label>
+    <label>Pháp nhân<select class="f" id="rfCo"><option value="">Tất cả</option>${liveList(lk.companies, false, ui.company).map(c => `<option value="${esc(c.company_id)}" ${ui.company === c.company_id ? 'selected' : ''}>${esc(c.company_code || c.company_id)} – ${esc(c.company_name)}</option>`).join('')}</select></label>
     <label>Dự án<select class="f" id="rfPj"></select></label>
     <label>Tính đến ngày<input class="f" type="date" id="rfAsOf" value="${esc(ui.as_of)}"></label>
     <label class="wide">Đề nghị thanh toán đợt này<select class="f" id="rfReq"></select></label>
@@ -2529,7 +2545,7 @@ function bindScopes(form) {
 function editUser(rec) {
   const r = Object.assign({status: 'ACTIVE', role: 'CONTRACT', company_scope: '', project_scope: 'ALL'}, rec || {});
   const isMe = !!rec && String(rec.email).toLowerCase() === String(S.boot.user.email).toLowerCase();
-  const cos = S.boot.lookups.companies || [], prjs = S.boot.lookups.projects || [];
+  const cos = liveList(S.boot.lookups.companies, false, r.company_scope), prjs = liveList(S.boot.lookups.projects, true, r.project_scope);
   openForm({title: rec ? 'Sửa người dùng – ' + rec.full_name : 'Thêm người dùng', submit: rec ? 'Lưu thay đổi' : 'Thêm người dùng',
     intro: rec ? '' : 'Sau khi lưu, hệ thống hiện tên đăng nhập và mật khẩu tạm để bạn gửi cho người dùng. Người dùng phải đổi mật khẩu khi đăng nhập lần đầu.',
     fields: [
@@ -2654,7 +2670,7 @@ function settingsBank(box) {
     <div class="actions">${canEdit ? `<button class="btn" id="bankAdd">${icon('plus')} Thêm tài khoản</button>` : '<span class="pill neu">Chỉ xem</span>'}</div></div>
   <div class="card">
     <div class="toolbar">
-      <select class="f" id="bankCo" style="width:auto;min-width:220px"><option value="">Tất cả pháp nhân</option>${(S.boot.lookups.companies || []).map(c => `<option value="${esc(c.company_id)}" ${ui.company === c.company_id ? 'selected' : ''}>${esc(c.company_code + ' – ' + c.company_name)}</option>`).join('')}</select>
+      <select class="f" id="bankCo" style="width:auto;min-width:220px"><option value="">Tất cả pháp nhân</option>${liveList(S.boot.lookups.companies, false, ui.company).map(c => `<option value="${esc(c.company_id)}" ${ui.company === c.company_id ? 'selected' : ''}>${esc(c.company_code + ' – ' + c.company_name)}</option>`).join('')}</select>
       <div class="seg" id="bankSt">${[['ACTIVE','Đang dùng'],['INACTIVE','Ngừng dùng'],['','Tất cả']].map(x => `<button data-s="${x[0]}" class="${ui.status === x[0] ? 'on' : ''}">${x[1]}</button>`).join('')}</div>
       <span class="muted small" id="bankCount" style="margin-left:auto"></span>
     </div><div id="bankList"></div></div>`;
@@ -3335,7 +3351,7 @@ function focusName() {
 function renderFocus() {
   const bar = qs('#focusBar'); if (!bar || !S.boot || !S.boot.lookups) return;
   const lk = S.boot.lookups, f = S.focus;
-  const cos = lk.companies || [], pjs = (lk.projects || []).filter(p => !f.company_id || p.company_id === f.company_id);
+  const cos = liveList(lk.companies, false), pjs = liveList(lk.projects, true).filter(p => !f.company_id || p.company_id === f.company_id);
   // Lựa chọn đã lưu không còn trong phạm vi (đổi quyền / xóa danh mục) → bỏ.
   const stale = (f.company_id && !cos.some(c => c.company_id === f.company_id)) || (f.project_id && !pjs.some(p => p.project_id === f.project_id));
   bar.innerHTML = `<label class="fsel ${f.company_id ? 'on' : ''}" title="Lọc theo công ty (pháp nhân)">${icon('building')}<select id="fCo" aria-label="Công ty"><option value="">Tất cả công ty</option>${cos.map(c => `<option value="${esc(c.company_id)}" ${c.company_id === f.company_id ? 'selected' : ''}>${esc(c.company_name)}</option>`).join('')}</select></label>
