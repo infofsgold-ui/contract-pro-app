@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-build="c51df5d08f" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="vi" data-build="b07288f83d" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Contract Pro</title>
 <meta name="theme-color" content="#efeee7">
@@ -802,7 +802,7 @@ tbody tr:hover{background:var(--surface-2)}
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts"></div>
 <script>
-window.CMP_BUILD = "c51df5d08f";
+window.CMP_BUILD = "b07288f83d";
 window.CMP_API_URL = "https://script.google.com/macros/s/AKfycbzIXM_b0CbZELvNOamNOFe6tr680EO6qqebVB4QXlrVix1IrsRdfrxKp_sfOFSerFnB0g/exec";
 window.google = { script: { get run() {
   let ok = function () {}, fail = function () {};
@@ -865,6 +865,31 @@ function callApi(action, payload, opts) {
     })
     .withFailureHandler(e => reject(e instanceof Error ? e : new Error(String(e))))
     .api(action, withFocus(payload), Tok.get()));
+}
+// ---------- Hiện ngay số liệu đã có, cập nhật ngầm (stale-while-revalidate, CHỈ trong bộ nhớ) ----------
+// Mỗi lời gọi Apps Script tốn ~1,5–2 s cố định. Mở lại trang vừa xem (chi tiết HĐ, Kanban, công nợ, báo cáo, danh sách)
+// thì vẽ ngay bằng kết quả lần trước, đồng thời lấy số mới; số mới khác thì vẽ lại tại chỗ (giữ vị trí cuộn).
+// Không ghi xuống máy (đóng tab là mất); mọi thao tác lưu → refresh() xóa sạch để không bao giờ hiện số cũ sau khi lưu.
+const MEM = new Map(), MEM_MAX = 60;
+const memKey = (action, payload) => action + '|' + JSON.stringify(payload || {}) + '|' + JSON.stringify(S.focus || {});
+function memPut(key, d) { MEM.delete(key); MEM.set(key, {d, s: JSON.stringify(d)}); if (MEM.size > MEM_MAX) MEM.delete(MEM.keys().next().value); }
+function callApiFast(action, payload) {
+  const key = memKey(action, payload), hit = MEM.get(key);
+  const fresh = callApi(action, payload).then(d => { memPut(key, d); return d; });
+  if (!hit) return fresh;
+  const page = S.page, param = S.param, seq = NAV_SEQ;
+  fresh.then(d => {
+    if (JSON.stringify(d) === hit.s || seq !== NAV_SEQ || S.page !== page || S.param !== param || document.querySelector('.modal')) return;
+    const y = window.scrollY; go(page, param); requestAnimationFrame(() => window.scrollTo(0, y));
+  }).catch(() => {});
+  return Promise.resolve(hit.d);
+}
+// Tải sẵn (VD: rê chuột vào một hợp đồng) – không vẽ gì, chỉ để lần mở sau hiện ngay.
+const PREFETCHING = new Set();
+function prefetch(action, payload) {
+  const key = memKey(action, payload); if (MEM.has(key) || PREFETCHING.has(key)) return;
+  PREFETCHING.add(key);
+  callApi(action, payload, {quiet: true}).then(d => memPut(key, d)).catch(() => {}).finally(() => PREFETCHING.delete(key));
 }
 // Bộ lọc xem Công ty / Dự án (thanh công cụ): nhớ trên máy, gửi kèm mọi lời gọi; máy chủ chỉ thu hẹp danh sách đang xem.
 const FOCUS_KEY = 'cmp-focus';
@@ -1302,7 +1327,7 @@ function skeletonPage() {
 let REFRESH_SEQ = 0;
 function refresh(msg) {
   if (msg) toast(msg);
-  S.cache = {};
+  S.cache = {}; MEM.clear();
   const my = ++REFRESH_SEQ, page = S.page, param = S.param;
   setSyncing(true);
   const job = Promise.all([callApi('bootCore'), callApi('bootData')]).then(([core, data]) => {
@@ -1527,6 +1552,11 @@ PAGES.contracts = function () {
     ], rows, {onRow: 1, empty: ui.q || ui.status || ui.company ? 'Không có hợp đồng phù hợp bộ lọc.' : 'Chưa có hợp đồng nào.'})
       + pagerHtml(rows.length, all.length, 'cmore');
     bindRows(qs('#clist'), rows, c => go('contract', c.contract_id));
+    // Rê chuột (máy tính) / chạm (điện thoại) vào dòng → tải sẵn chi tiết HĐ để bấm vào là hiện ngay.
+    qsa('#clist tr.click').forEach(tr => { let t; const c = rows[Number(tr.dataset.i)]; if (!c) return;
+      const go1 = () => prefetch('contractDetail', {contract_id: c.contract_id});
+      tr.addEventListener('mouseenter', () => { t = setTimeout(go1, 120); }); tr.addEventListener('mouseleave', () => clearTimeout(t));
+      tr.addEventListener('touchstart', go1, {passive: true}); });
     const more = qs('#cmore'); if (more) more.onclick = () => { ui.show += PAGE_SIZE; draw(); };
   };
   const reset = () => { ui.show = PAGE_SIZE; draw(); };
@@ -1540,7 +1570,7 @@ PAGES.contracts = function () {
 PAGES.contract = async function (id) {
   loading();
   const seq = NAV_SEQ;
-  const d = await callApi('contractDetail', {contract_id: id});
+  const d = await callApiFast('contractDetail', {contract_id: id});
   if (navStale(seq)) return;
   S.curContract = d.contract; // dùng cho nút Sửa hợp đồng
   const c = d.contract, ui = S.ui.contract || (S.ui.contract = {tab: 'overview'});
@@ -1755,7 +1785,8 @@ function serverListPage(opts) {
     if (!append) { rows = []; qs('#fl').innerHTML = skeletonRows(); qs('#fp').innerHTML = ''; }
     else { const b = qs('#fmore'); if (b) { b.disabled = true; b.textContent = 'Đang tải…'; } }
     let r;
-    try { r = await callApi('listPage', {table: opts.table, status: ui.status, q: ui.q, direction: opts.dirs ? (ui.dir || '') : '', offset: rows.length, limit: SERVER_PAGE}); }
+    try { const lp = {table: opts.table, status: ui.status, q: ui.q, direction: opts.dirs ? (ui.dir || '') : '', offset: rows.length, limit: SERVER_PAGE};
+      r = await (rows.length ? callApi('listPage', lp) : callApiFast('listPage', lp)); }
     catch (e) { if (my === seq) qs('#fl').innerHTML = `<div class="empty">${icon('alert')}${esc(e.message)}</div>`; return; }
     if (my !== seq || !qs('#fl')) return; // người dùng đã đổi bộ lọc / rời trang
     rows = rows.concat(r.rows);
@@ -2103,8 +2134,9 @@ PAGES.reports = async function (tab) {
   const lk = S.boot.lookups;
   const ui = S.ui.report || (S.ui.report = {company: '', project: ((lk.projects || []).find(p => p.status === 'ACTIVE') || {}).project_id || '', as_of: today(), request: ''});
   const seq = NAV_SEQ;
-  const reqs = await list('PAYMENT_REQUEST').catch(() => []);
-  if (navStale(seq)) return;
+  // Danh sách đề nghị (cho ô chọn "đợt này") tải song song với báo cáo – không bắt người dùng chờ hai lần.
+  let reqs = S.cache.PAYMENT_REQUEST || [];
+  const reqsP = S.cache.PAYMENT_REQUEST ? null : list('PAYMENT_REQUEST').catch(() => []);
   const projOpts = () => (lk.projects || []).filter(p => !ui.company || p.company_id === ui.company);
   const reqOpts = () => reqs.filter(r => !['REJECTED','CANCELLED'].includes(r.status) && (!ui.project || (L.contract(r.contract_id) || {}).project_id === ui.project))
     .sort((a, b) => String(b.request_date).localeCompare(String(a.request_date)));
@@ -2124,11 +2156,12 @@ PAGES.reports = async function (tab) {
   const fillReq = () => { qs('#rfReq').innerHTML = `<option value="">Tất cả đề nghị đang mở (chờ duyệt / đã duyệt chưa chi đủ)</option>` +
     reqOpts().map(r => { const c = L.contract(r.contract_id) || {}; return `<option value="${esc(r.payment_request_id)}" ${ui.request === r.payment_request_id ? 'selected' : ''}>${esc(r.request_code)} · ${esc(c.contract_code || '')} · ${nf0.format(N(r.approved_amount !== '' ? r.approved_amount : r.net_payable))} ₫ · ${esc((ST[r.status] || [r.status])[0])}</option>`; }).join(''); };
   fillPj(); fillReq();
+  if (reqsP) reqsP.then(r => { if (navStale(seq) || !qs('#rfReq')) return; reqs = r; fillReq(); });
   let data = null;
   const load = async () => {
     qs('#rpBody').innerHTML = '<div class="loading"><div class="spinner"></div>Đang tính báo cáo…</div>';
     try {
-      data = await callApi('cashflowReport', {company_id: ui.company, project_id: ui.project, as_of: ui.as_of, payment_request_id: ui.request});
+      data = await callApiFast('cashflowReport', {company_id: ui.company, project_id: ui.project, as_of: ui.as_of, payment_request_id: ui.request});
       if (!qs('#rpBody')) return; // đã rời trang báo cáo
       qs('#rpBody').innerHTML = `<div class="rp-paper ${tab}">${tab === 'summary'
         ? reportHeader(data, 'BẢNG THEO DÕI DÒNG TIỀN') + partA(data, false) + partB(data, false) + partC(data) + reportSign(data)
@@ -3690,7 +3723,7 @@ PAGES.receivables = async function () {
   const dui = S.ui.debt || (S.ui.debt = {dir: 'IN'}), IN = dui.dir !== 'OUT', v = IN ? 'thu' : 'trả', vc = IN ? 'thu' : 'chi';
   loading();
   const seq = NAV_SEQ;
-  const d = await callApi('receivables', {direction: IN ? 'IN' : 'OUT'});
+  const d = await callApiFast('receivables', {direction: IN ? 'IN' : 'OUT'});
   if (navStale(seq)) return;
   const sw = `<div class="debt-sw" role="tablist" aria-label="Loại công nợ"><button role="tab" aria-selected="${IN}" class="${IN ? 'on' : ''}" data-d="IN">Phải thu</button><button role="tab" aria-selected="${!IN}" class="${IN ? '' : 'on'}" data-d="OUT">Phải trả</button><i aria-hidden="true"></i></div>`;
   const sm = d.summary, tot = Math.max(1, N(sm.outstanding));
@@ -3779,7 +3812,7 @@ PAGES.kanban = async function () {
     <div class="kb-chips m-only" id="kbc"></div>
     <div class="kb-board" id="kb">${KB_COLS.map(c => `<section class="kb-col"><header class="kb-head"><span class="kb-n">${c[1]}</span><div><b>${c[2]}</b><small>${c[3]}</small></div></header><div class="kb-list">${skeletonRows(3)}</div></section>`).join('')}</div>`;
   const seq = NAV_SEQ;
-  const d = await callApi('kanban');
+  const d = await callApiFast('kanban');
   if (navStale(seq)) return;
   const draw = () => {
     const q = ui.q.toLowerCase();
