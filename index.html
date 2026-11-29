@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-build="fd9d05fee8" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="vi" data-build="4f0c55f693" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Contract Pro</title>
 <meta name="theme-color" content="#efeee7">
@@ -604,6 +604,7 @@ tbody tr:hover{background:var(--surface-2)}
 .dir-tag{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.04em;border-radius:5px;padding:1px 5px;vertical-align:1px}
 .dir-tag.in{background:var(--vio-soft);color:var(--vio)}.dir-tag.out{background:var(--surface-3);color:var(--text-2)}
 .dir-tag.sm{font-size:9.5px;padding:0 4px}
+.dir-tag.adv{background:var(--warn-soft);color:var(--warn)}
 .sec-label{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:16px 2px 8px;font-weight:600}
 .kpis.recv .kpi:first-child{background:var(--surface);color:var(--text)}
 .kpis.recv .kpi:first-child .lbl{color:var(--text)}.kpis.recv .kpi:first-child .sub,.kpis.recv .kpi:first-child .sub b{color:inherit}
@@ -802,7 +803,7 @@ tbody tr:hover{background:var(--surface-2)}
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts"></div>
 <script>
-window.CMP_BUILD = "fd9d05fee8";
+window.CMP_BUILD = "4f0c55f693";
 window.CMP_API_URL = "https://script.google.com/macros/s/AKfycbzIXM_b0CbZELvNOamNOFe6tr680EO6qqebVB4QXlrVix1IrsRdfrxKp_sfOFSerFnB0g/exec";
 window.google = { script: { get run() {
   let ok = function () {}, fail = function () {};
@@ -1589,7 +1590,7 @@ PAGES.contract = async function (id) {
   const activeG = (d.guarantees || []).filter(g => g.status !== 'RELEASED' && daysTo(g.expiry_date) >= 0);
   const tabs = [
     ['overview', 'Tổng quan'], ['appendix', 'Phụ lục', d.appendices.length], ['acceptance', 'Nghiệm thu', d.acceptances.length],
-    ['payment', isIn(c.contract_direction) ? 'Thu tiền' : 'Thanh toán', d.payment_requests.length], ['schedule', isIn(c.contract_direction) ? 'Tiến độ thu' : 'Tiến độ TT', (d.schedule || []).length], ['proposal', 'Tờ trình', (d.proposals || []).length], ['guarantee', 'Bảo lãnh', (d.guarantees || []).length], ['warranty', 'Bảo hành', d.warranties.length],
+    ['payment', isIn(c.contract_direction) ? 'Thu tiền' : 'Thanh toán', d.payment_requests.length], ['schedule', isIn(c.contract_direction) ? 'Tiến độ thu' : 'Tiến độ TT', (d.schedule || []).length], ['advance', 'Tạm ứng', ((d.advance || {}).requests || []).length + ((d.advance || {}).opening_rows || []).length], ['proposal', 'Tờ trình', (d.proposals || []).length], ['guarantee', 'Bảo lãnh', (d.guarantees || []).length], ['warranty', 'Bảo hành', d.warranties.length],
     ['approval', 'Lịch sử duyệt', d.approvals.length], ['edits', 'Lịch sử sửa', (d.edit_logs || []).length], ['docs', 'Hồ sơ', d.documents.length]
   ];
   qs('#content').innerHTML = `
@@ -1653,6 +1654,7 @@ PAGES.contract = async function (id) {
     payment: () => paymentTable(d.payment_requests, d.transactions, true, c.contract_direction || 'OUT') +
       `<div class="sub-title">${isIn(c.contract_direction) ? 'Hóa đơn đầu ra (xuất cho CĐT / Tổng thầu)' : 'Hóa đơn'}</div>` + invoiceTable(d.invoices || [], d.payment_requests) +
       `<div class="sub-title">${isIn(c.contract_direction) ? 'Giao dịch thu tiền' : 'Giao dịch chi tiền'}</div>` + txTable(d.transactions, d.payment_requests),
+    advance: () => advanceView(d, c, id, isOpen && approvedC),
     schedule: () => scheduleView(d, c, id, isOpen && canRole('CONTRACT'), isOpen && approvedC && canRole('CONTRACT','ACCOUNTANT')),
     proposal: () => `${isOpen && canRole('CONTRACT') ? `<div class="toolbar"><button class="btn sm" onclick="newProposal('${esc(id)}')">${icon('plus')} Thêm tờ trình</button></div>` : ''}` + proposalTable(d.proposals || []),
     edits: () => editLogTable(d.edit_logs || []),
@@ -1715,7 +1717,7 @@ function paymentTable(rows, tx, inContract, ctxDir) {
   // Trang Thanh toán (phân trang tại máy chủ): số đã chi được tính sẵn trong paid_amount.
   const paidOf = p => p.paid_amount != null && p.paid_amount !== '' ? N(p.paid_amount) : (paidBy[p.payment_request_id] || 0);
   return table([
-    {h:'Mã đề nghị', f:p => `${inContract ? '' : dirTag(dOf(p)) + ' '}<span class="code">${esc(p.request_code)}</span><div class="sub">${fdate(p.request_date)}</div>`
+    {h:'Mã đề nghị', f:p => `${inContract ? '' : dirTag(dOf(p)) + ' '}${p.request_type === 'ADVANCE' ? '<span class="dir-tag adv">TẠM ỨNG</span> ' : ''}<span class="code">${esc(p.request_code)}</span><div class="sub">${fdate(p.request_date)}</div>`
       + ((p.acceptances || []).length > 1 ? `<div class="sub" title="${esc(p.acceptances.map(a => a.acceptance_code + ': ' + money(a.amount)).join('\n'))}">Gộp ${p.acceptances.length} đợt: ${esc(p.acceptances.map(a => a.acceptance_code.split('-')[0]).join(', '))}</div>` : '')},
     ...(inContract ? [] : [{h:'Hợp đồng', f:p => contractCell(p.contract_id)}]),
     {h:'Đề nghị (gross)', num:1, f:p => M(p.gross_amount)},
@@ -3162,7 +3164,7 @@ async function newPaymentRequest(contractId, wantDir, scheduleId) {
     if (changedSet && has) {
       const c = L.contract(F.contract_id.value) || {};
       if (!F.retention_amount.dataset.manual) setMoney(F.retention_amount, Math.round(total * N(c.retention_rate) / 100));
-      if (!F.advance_recovery.dataset.manual) setMoney(F.advance_recovery, Math.round(total * N(c.advance_rate) / 100));
+      if (!F.advance_recovery.dataset.manual) setMoney(F.advance_recovery, Math.min(N((st.adv || {}).balance), Math.round(total * N(c.advance_rate) / 100)));
       previewCode(st.form, 'request_code', F.contract_id.value, rows.length ? rows[0].acceptance_id : '');
     }
     if (changedSet && !has) previewCode(st.form, 'request_code', F.contract_id.value, '');
@@ -3172,7 +3174,7 @@ async function newPaymentRequest(contractId, wantDir, scheduleId) {
     st.rem = []; st.srem = []; if (st.list()) st.list().innerHTML = ''; if (st.slist()) st.slist().innerHTML = '';
     if (!cid) { st.sync(); return; }
     qs('#accNote', st.form).textContent = 'Đang tải các đợt nghiệm thu / tiến độ…';
-    try { [st.rem, st.srem] = await Promise.all([callApi('acceptanceRemain', {contract_id: cid}), callApi('scheduleRemain', {contract_id: cid})]); } catch (e) { toast(e.message, true); }
+    try { [st.rem, st.srem, st.adv] = await Promise.all([callApi('acceptanceRemain', {contract_id: cid}), callApi('scheduleRemain', {contract_id: cid}), callApi('advanceSummary', {contract_id: cid})]); } catch (e) { toast(e.message, true); }
     if (!st.form.isConnected || st.form.elements.contract_id.value !== cid) return;
     // Ưu tiên: đợt tiến độ được bấm từ hợp đồng → HĐ đầu vào có đợt tiến độ đến hạn → đợt nghiệm thu còn giá trị.
     const dueS = st.srem.filter(a => a.remain > 0.5).sort((a, b) => String(a.due_date || '9').localeCompare(String(b.due_date || '9')))[0];
@@ -3224,7 +3226,8 @@ async function newPaymentRequest(contractId, wantDir, scheduleId) {
       {name:'document_url', label:'Link hồ sơ (Drive)', full:1},
     ],
     calc: o => { const net = netOf(o), paidNow = o.paid_now === '1', hasActual = String(o.actual_paid_amount ?? '').trim() !== '', actual = hasActual ? N(o.actual_paid_amount) : net, diff = paidNow ? actual - net : 0;
-      return lineCalc([['Giá trị đề nghị', money(o.gross_amount)], ['− Thu hồi tạm ứng', money(o.advance_recovery)], ['− Giữ lại bảo hành', money(o.retention_amount)], ['− Khấu trừ khác', money(o.other_deduction)],
+      const advBal = st.adv ? N(st.adv.balance) : null;
+      return lineCalc([['Giá trị đề nghị', money(o.gross_amount)], ['− Thu hồi tạm ứng' + (advBal != null ? ` <span class="muted small">(tạm ứng chưa thu hồi ${moneyShort(advBal)})</span>` : ''), money(o.advance_recovery), advBal != null && N(o.advance_recovery) > advBal + 0.5 ? 'warn' : ''], ['− Giữ lại bảo hành', money(o.retention_amount)], ['− Khấu trừ khác', money(o.other_deduction)],
         ['Thực trả theo đề nghị', money(net), net < 0 ? 'total warn' : 'total'],
         ...(paidNow ? [['Số tiền chi thực tế' + (hasActual ? '' : ' (= đề nghị)'), money(actual), 'total']] : [])]
         .concat(invoiceTotal() ? [['Tổng hóa đơn kèm theo', money(invoiceTotal()), Math.abs(invoiceTotal() - N(o.gross_amount)) >= 1 ? 'warn' : '']] : [])
@@ -3659,6 +3662,74 @@ boot();
 
 
 
+/* ---------- Tạm ứng theo hợp đồng ---------- */
+function advanceView(d, c, id, canOps) {
+  const a = d.advance || {}, IN = isIn(c.contract_direction), v = IN ? 'thu' : 'chi';
+  S.curAdvance = {contract_id: id, code: c.contract_code, a, IN};
+  const warnGua = !IN && N(a.paid) > N(a.guarantee_amount) + 0.5;
+  return `<div class="card-body">
+    <div class="info-grid">
+      <div>Tỷ lệ tạm ứng theo HĐ<b>${a.no_rate ? 'Chưa ghi tỷ lệ' : nfr.format(a.rate) + '%'}</b></div>
+      <div>Hạn mức tạm ứng<b>${money(a.limit)}</b></div>
+      <div>Đã đề nghị tạm ứng<b>${money(a.requested)}</b></div>
+      <div>Đã ${IN ? 'nhận' : 'chi'} tạm ứng<b>${money(a.paid)}</b>${N(a.opening) ? `<span class="muted small">gồm ${moneyShort(a.opening)} trước khi dùng hệ thống</span>` : ''}</div>
+      <div>Đã thu hồi (trừ vào thanh toán)<b>${money(a.recovered)}</b></div>
+      <div>Còn phải thu hồi<b style="color:${N(a.balance) ? 'var(--warn)' : 'inherit'}">${money(a.balance)}</b></div>
+      <div>Còn được đề nghị tạm ứng<b>${money(a.available)}</b></div>
+      <div>Bảo lãnh tạm ứng còn hiệu lực<b style="color:${warnGua ? 'var(--bad)' : 'inherit'}">${a.guarantee_count ? money(a.guarantee_amount) : 'Chưa có'}</b>${warnGua ? '<span class="muted small" style="color:var(--bad)">thấp hơn số đã tạm ứng</span>' : ''}</div>
+    </div></div>
+    ${canOps ? `<div class="toolbar">${canRole('CONTRACT','ACCOUNTANT') ? `<button class="btn sm" onclick="newAdvanceRequest('${esc(id)}')">${icon('plus')} Lập đề nghị tạm ứng</button>` : ''}
+      ${canRole('ACCOUNTANT') ? `<button class="btn sm ghost" onclick="recordAdvanceOpening('${esc(id)}')">${icon('cash')} Ghi nhận tạm ứng đã ${v} trước</button>` : ''}</div>` : ''}
+    <div class="sub-title">Đề nghị tạm ứng</div>
+    ${table([
+      {h:'Mã', f:x => `<span class="code">${esc(x.request_code)}</span><div class="sub">${fdate(x.request_date)}</div>`},
+      {h:'Số tiền', num:1, f:x => M(x.amount)}, {h:'Đã ' + v, num:1, f:x => M(x.paid)},
+      {h:'Trạng thái', f:x => payPill(x.status, c.contract_direction)},
+      {h:'', f:x => `<button class="btn sm ghost" onclick="go('paymentPrint','${esc(x.payment_request_id)}')">${icon('file')} In giấy đề nghị</button>`}
+    ], (a.requests || []).concat((a.opening_rows || []).map(o => ({request_code: 'Trước khi dùng hệ thống', request_date: o.advance_date, amount: o.amount, paid: o.amount, status: 'PAID', opening: o}))),
+      {empty: 'Chưa có tạm ứng.'})}
+    <div class="sub-title">Thu hồi tạm ứng (trừ trong các đề nghị thanh toán)</div>
+    ${table([
+      {h:'Đề nghị thanh toán', f:x => `<span class="code">${esc(x.request_code)}</span><div class="sub">${fdate(x.request_date)}</div>`},
+      {h:'Số thu hồi', num:1, f:x => M(x.amount)}, {h:'Trạng thái', f:x => payPill(x.status, c.contract_direction)}
+    ], a.recoveries || [], {empty: 'Chưa thu hồi khoản nào.'})}`;
+}
+function newAdvanceRequest(contractId) {
+  const c = L.contract(contractId) || {}, IN = isIn(c.contract_direction), a = (S.curAdvance && S.curAdvance.contract_id === contractId) ? S.curAdvance.a : null;
+  const sp = supOfId(c.supplier_id);
+  openForm({title: 'Lập đề nghị tạm ứng – HĐ ' + (c.contract_code || ''), submit: 'Lưu & trình duyệt',
+    intro: (a ? `Hạn mức <b>${money(a.limit)}</b>${a.no_rate ? ' (HĐ chưa ghi tỷ lệ tạm ứng – tối đa giá trị HĐ)' : ' = ' + nfr.format(a.rate) + '% giá trị HĐ gồm VAT'} · còn được đề nghị <b>${money(a.available)}</b>. ` : '')
+      + 'Đi cùng luồng: Kế toán trưởng / Lãnh đạo duyệt → Chờ chi → In Giấy đề nghị tạm ứng → Kế toán ghi nhận chi. Khoản tạm ứng được thu hồi dần trong các lần thanh toán sau.'
+      + (!IN && a && !a.guarantee_count ? '<br><b style="color:var(--warn)">Chưa có bảo lãnh tạm ứng còn hiệu lực</b> – thêm ở tab Bảo lãnh nếu HĐ yêu cầu.' : ''),
+    fields: [
+      {name:'gross_amount', label:'Số tiền tạm ứng (₫)', type:'money', required:1, value: a ? a.available : '', min:0},
+      {name:'request_date', label:'Ngày đề nghị', type:'date', value:today(), required:1},
+      {name:'due_date', label:'Hạn chi tạm ứng', type:'date'},
+      {name:'description', label:'Nội dung', type:'textarea', full:1, value: 'Tạm ứng theo Hợp đồng số ' + (c.contract_code || '')},
+      {name:'payment_method', label:'Hình thức', type:'select', required:1, value:'CK', options:[['CK','Chuyển khoản (CK)'],['TM','Tiền mặt (TM)']]},
+      ...(IN ? [{name:'receive_account_id', label:'Tài khoản nhận tiền (của pháp nhân)', type:'select', full:1, options: bankOptions(c.company_id), value: c.payer_account_id}]
+        : [{name:'beneficiary_name', label:'Đơn vị hưởng', value: sp.supplier_name || ''}, {name:'beneficiary_account', label:'Số tài khoản', value: sp.bank_account || ''},
+           {name:'beneficiary_bank', label:'Tại ngân hàng', value: sp.bank_name || ''}, {name:'beneficiary_branch', label:'Chi nhánh', value: sp.bank_branch || ''}])
+    ],
+    onSubmit: async o => {
+      o.contract_id = contractId; o.request_type = 'ADVANCE'; o.submit = true;
+      const r = await callApi('createPaymentRequest', o);
+      S.ui.contract = {tab: 'advance', id: contractId};
+      refresh('Đã lập đề nghị tạm ứng ' + r.request_code + ' và trình duyệt.');
+    }});
+}
+function recordAdvanceOpening(contractId) {
+  const c = L.contract(contractId) || {}, IN = isIn(c.contract_direction);
+  openForm({title: 'Tạm ứng đã ' + (IN ? 'nhận' : 'chi') + ' trước khi dùng hệ thống', submit: 'Ghi nhận',
+    intro: 'Dùng cho khoản tạm ứng đã ' + (IN ? 'nhận' : 'chi') + ' trước khi đưa hợp đồng vào hệ thống (số dư đầu kỳ), để các lần thanh toán sau được trừ <b>Thu hồi tạm ứng</b>. Ghi rõ chứng từ.',
+    fields: [
+      {name:'amount', label:'Số tiền (₫)', type:'money', required:1, min:0},
+      {name:'advance_date', label:'Ngày ' + (IN ? 'nhận' : 'chi'), type:'date', required:1, max: today()},
+      {name:'notes', label:'Chứng từ / ghi chú', full:1, required:1, hint:'VD: UNC số 125 ngày 15/12/2025 – Vietcombank'}
+    ],
+    onSubmit: async o => { o.contract_id = contractId; await callApi('recordAdvanceOpening', o); S.ui.contract = {tab: 'advance', id: contractId}; refresh('Đã ghi nhận tạm ứng ' + money(o.amount) + '.'); }});
+}
+
 /* ---------- Tiến độ thanh toán theo hợp đồng ---------- */
 const SCH_ST = {UPCOMING: ['Chưa đến hạn', 'neu'], DUE: ['Đến hạn – chưa đề nghị', 'warn'], PARTIAL: ['Đề nghị một phần', 'vio'], REQUESTED: ['Đã đề nghị', 'info'], PAID: ['Đã xong', 'ok']};
 function scheduleView(d, c, id, canEdit, canReq) {
@@ -3982,7 +4053,7 @@ function receiptDocHtml(d, x) {
   return `${x.notApproved ? `<div class="pr-wm">${r.status === 'REJECTED' ? 'ĐÃ BỊ TỪ CHỐI' : 'CHƯA ĐƯỢC DUYỆT'}</div>` : ''}
   <div class="pr-head"><div><b class="up">${esc(co.company_name)}</b>${co.address ? `<div>${esc(co.address)}</div>` : ''}${co.tax_code ? `<div>MST: ${esc(co.tax_code)}</div>` : ''}</div>
     <div class="pr-no">Số: <b>${esc(r.request_code)}</b></div></div>
-  <h2 class="pr-title">GIẤY ĐỀ NGHỊ THANH TOÁN</h2>
+  <h2 class="pr-title">${r.request_type === 'ADVANCE' ? 'GIẤY ĐỀ NGHỊ TẠM ỨNG' : 'GIẤY ĐỀ NGHỊ THANH TOÁN'}</h2>
   <div class="pr-date"><i>Ngày ${x.dt[2]} tháng ${x.dt[1]} năm ${x.dt[0]}</i></div>
   <div class="pr-to">Kính gửi: <b>${esc(sp.supplier_name)}</b></div>
   <table class="pr-kv">
@@ -4017,7 +4088,8 @@ function paymentDocHtml(d) {
   const dt = String(r.request_date || today()).split('-');
   const net = N(r.approved_amount !== '' ? r.approved_amount : r.net_payable), paid = N(d.paid);
   const accs = d.acceptances || [], multi = accs.length > 1;
-  const desc = r.description || ('Thanh toán ' + (multi ? 'các đợt nghiệm thu ' + accs.map(a => a.acceptance_code).join(', ') + ' '
+  const isAdvReq = r.request_type === 'ADVANCE';
+  const desc = r.description || (isAdvReq ? 'Tạm ứng theo Hợp đồng số ' + (ct.contract_code || '') : 'Thanh toán ' + (multi ? 'các đợt nghiệm thu ' + accs.map(a => a.acceptance_code).join(', ') + ' '
     : d.acceptance ? 'đợt nghiệm thu ' + d.acceptance.acceptance_code + ' ' : '') + 'theo Hợp đồng số ' + (ct.contract_code || ''));
   const deduct = [['Thu hồi tạm ứng', r.advance_recovery], ['Giữ lại bảo hành', r.retention_amount], ['Khấu trừ khác', r.other_deduction]].filter(x => N(x[1]));
   const ck = (r.payment_method || 'CK') === 'CK';
@@ -4028,17 +4100,17 @@ function paymentDocHtml(d) {
   return `${notApproved ? `<div class="pr-wm">${r.status === 'REJECTED' ? 'ĐÃ BỊ TỪ CHỐI' : 'CHƯA ĐƯỢC DUYỆT'}</div>` : ''}
   <div class="pr-head"><div><b class="up">${esc(co.company_name)}</b>${co.address ? `<div>${esc(co.address)}</div>` : ''}${co.tax_code ? `<div>MST: ${esc(co.tax_code)}</div>` : ''}</div>
     <div class="pr-no">Số: <b>${esc(r.request_code)}</b></div></div>
-  <h2 class="pr-title">GIẤY ĐỀ NGHỊ THANH TOÁN</h2>
+  <h2 class="pr-title">${r.request_type === 'ADVANCE' ? 'GIẤY ĐỀ NGHỊ TẠM ỨNG' : 'GIẤY ĐỀ NGHỊ THANH TOÁN'}</h2>
   <div class="pr-date"><i>Ngày ${dt[2]} tháng ${dt[1]} năm ${dt[0]}</i></div>
   <div class="pr-to">Kính gửi: <b>${esc(co.director_title)} ${esc(co.company_name)}</b></div>
   <table class="pr-kv">
     ${row('Người đề nghị:', `<b>${esc(d.maker.full_name)}</b>${d.maker.job_title ? ' &nbsp;–&nbsp; ' + esc(d.maker.job_title) : ''}`)}
-    ${row('Nội dung thanh toán:', esc(desc))}
+    ${row(isAdvReq ? 'Nội dung tạm ứng:' : 'Nội dung thanh toán:', esc(desc))}
     ${row('Hợp đồng số:', `${esc(ct.contract_code || '')}${ct.sign_date ? ' ngày ' + fdate(ct.sign_date) : ''}${ct.contract_name ? ' – ' + esc(ct.contract_name) : ''}`)}
     ${multi ? row('Các đợt nghiệm thu:', accs.map(a => `${esc(a.acceptance_code)}${a.period_from ? ' (kỳ ' + fdate(a.period_from) + ' – ' + fdate(a.period_to) + ')' : ''}: ${esc(money(a.amount))}`).join('<br>'))
       : d.acceptance ? row('Đợt nghiệm thu:', `${esc(d.acceptance.acceptance_code)}${d.acceptance.period_from ? ' (kỳ ' + fdate(d.acceptance.period_from) + ' – ' + fdate(d.acceptance.period_to) + ')' : ''}`) : ''}
     ${deduct.length ? row('Giá trị đề nghị (gồm VAT):', V(r.gross_amount) + ' đồng') + deduct.map(x => row('&nbsp;&nbsp;− ' + x[0] + ':', V(x[1]) + ' đồng')).join('') : ''}
-    ${row('Số tiền đề nghị thanh toán:', `<b>${V(net)} đồng</b>`)}
+    ${row(isAdvReq ? 'Số tiền đề nghị tạm ứng:' : 'Số tiền đề nghị thanh toán:', `<b>${V(net)} đồng</b>`)}
     ${row('Bằng chữ:', `<i>${docSoTien(net)}</i>`)}
     ${r.status === 'PAID' && paid && Math.abs(paid - net) >= 1 ? row('Số tiền thực chi:', `<b>${V(paid)} đồng</b> <i>(${docSoTien(paid)})</i>`) : ''}
     ${row('Hình thức thanh toán:', `<span class="pr-box">${ck ? '☑' : '☐'}</span> Chuyển khoản &nbsp;&nbsp;&nbsp; <span class="pr-box">${ck ? '☐' : '☑'}</span> Tiền mặt`)}
@@ -4046,9 +4118,9 @@ function paymentDocHtml(d) {
     ${d.supplier.address ? row('Địa chỉ:', esc(d.supplier.address), 'pr-line') : ''}
     ${ck ? row('Số tài khoản:', `<b class="acct">${esc(r.beneficiary_account || '')}</b>`, 'pr-line') + row('Tại ngân hàng:', `<b>${esc(r.beneficiary_bank || '')}</b>${r.beneficiary_branch ? ' – ' + esc(r.beneficiary_branch) : ''}`, 'pr-line') : ''}
   </table>
-  <p class="pr-attach"><i>(Chứng từ kèm theo 01 ĐNTT${inv.length ? ', ' + String(inv.length).padStart(2, '0') + ' hóa đơn' : ''}).</i></p>
+  <p class="pr-attach"><i>(Chứng từ kèm theo 01 ${isAdvReq ? 'giấy đề nghị tạm ứng' : 'ĐNTT'}${inv.length ? ', ' + String(inv.length).padStart(2, '0') + ' hóa đơn' : ''}).</i></p>
   <div class="pr-sign">
-    ${[[co.director_title, co.director_name], ['Kế toán trưởng', co.chief_accountant_name], ['Trưởng bộ phận', co.department_head_name], ['Người ĐNTT', d.maker.full_name]]
+    ${[[co.director_title, co.director_name], ['Kế toán trưởng', co.chief_accountant_name], ['Trưởng bộ phận', co.department_head_name], [isAdvReq ? 'Người đề nghị' : 'Người ĐNTT', d.maker.full_name]]
       .map(x => `<div><b>${esc(x[0])}</b><span>(Ký, họ tên)</span><em>${esc(x[1] || '')}</em></div>`).join('')}
   </div>
   ${(d.approvals || []).length ? `<p class="pr-appr">Đã duyệt trên hệ thống: ${d.approvals.map(a => `<b>${esc(a.name)}</b>${a.role ? ' (' + esc(a.role) + ')' : ''} – ${fdate(a.at)} ${esc(String(a.at || '').substring(11, 16))}`).join('; ')}</p>` : ''}
