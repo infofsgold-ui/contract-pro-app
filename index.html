@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-build="a052d5c6b9" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="vi" data-build="c51df5d08f" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Contract Pro</title>
 <meta name="theme-color" content="#efeee7">
@@ -627,6 +627,13 @@ tbody tr:hover{background:var(--surface-2)}
 .debt-sw button:last-of-type.on ~ i{transform:translateX(100%)}
 @media(prefers-reduced-motion:reduce){.debt-sw i{transition:none}}
 @media(max-width:760px){.debt-sw{width:100%}}
+/* Nút Làm mới */
+@keyframes spin360{to{transform:rotate(360deg)}}
+#reloadBtn svg{transition:transform .2s}
+#reloadBtn:hover svg{transform:rotate(40deg)}
+#reloadBtn.spin svg{animation:spin360 .8s linear infinite}
+#reloadBtn:disabled{cursor:progress;opacity:1}
+@media(prefers-reduced-motion:reduce){#reloadBtn.spin svg{animation-duration:2.4s}}
 /* ---- Menu trái: thanh icon tròn ---- */
 @media(min-width:761px){
   .sidebar{width:92px;background:transparent;border-right:0;align-items:center;overflow:visible}
@@ -780,6 +787,7 @@ tbody tr:hover{background:var(--surface-2)}
       <button class="presence" id="presence" type="button" title="Người đang trực tuyến"></button>
       <div class="popover" id="presencePop" hidden></div>
       <button class="icon-btn" id="themeBtn" title="Đổi giao diện sáng/tối"></button>
+      <button class="icon-btn" id="reloadBtn" title="Làm mới số liệu" aria-label="Làm mới số liệu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4.5h-4.5"/></svg></button>
       <button class="icon-btn" id="bellBtn" title="Thông báo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="dot" id="bellDot" hidden></span></button>
       <div class="popover" id="notifPop" hidden></div>
       <button class="user-chip" id="userChip" type="button" aria-haspopup="menu"></button>
@@ -794,7 +802,7 @@ tbody tr:hover{background:var(--surface-2)}
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts"></div>
 <script>
-window.CMP_BUILD = "a052d5c6b9";
+window.CMP_BUILD = "c51df5d08f";
 window.CMP_API_URL = "https://script.google.com/macros/s/AKfycbzIXM_b0CbZELvNOamNOFe6tr680EO6qqebVB4QXlrVix1IrsRdfrxKp_sfOFSerFnB0g/exec";
 window.google = { script: { get run() {
   let ok = function () {}, fail = function () {};
@@ -3565,6 +3573,16 @@ qs('#themeBtn').onclick = () => {
   setThemeIcon();
 };
 qs('#menuBtn').onclick = () => qs('#sidebar').classList.toggle('open');
+// Nút Làm mới (thanh trên – web & mobile): tải lại số liệu mới nhất từ máy chủ và vẽ lại trang đang xem;
+// đồng thời kiểm tra có phiên bản giao diện mới không (GitHub Pages).
+qs('#reloadBtn').onclick = async () => {
+  const b = qs('#reloadBtn'); if (!S.boot || b.classList.contains('spin')) return;
+  b.classList.add('spin'); b.disabled = true;
+  try { if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {}); } catch (e) {}
+  const r = refresh();
+  try { await (r && r.wait ? r.wait : Promise.resolve()); toast('Đã cập nhật số liệu mới nhất.'); }
+  finally { b.classList.remove('spin'); b.disabled = false; }
+};
 qs('#bellBtn').onclick = async e => {
   e.stopPropagation(); const pop = qs('#notifPop');
   if (!pop.hidden) { pop.hidden = true; return; }
