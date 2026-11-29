@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-build="33cc4f71ae" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="vi" data-build="8a662ee018" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Contract Pro</title>
 <meta name="theme-color" content="#efeee7">
@@ -604,6 +604,7 @@ tbody tr:hover{background:var(--surface-2)}
 .dir-tag{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.04em;border-radius:5px;padding:1px 5px;vertical-align:1px}
 .dir-tag.in{background:var(--vio-soft);color:var(--vio)}.dir-tag.out{background:var(--surface-3);color:var(--text-2)}
 .dir-tag.sm{font-size:9.5px;padding:0 4px}
+.return-note{display:block;margin:0 0 10px;padding:9px 12px;border-radius:12px;background:var(--warn-soft);color:var(--text)}
 .btn.del-btn{color:var(--bad)}.btn.del-btn:hover{border-color:var(--bad)}
 .dir-tag.adv{background:var(--warn-soft);color:var(--warn)}
 .sec-label{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:16px 2px 8px;font-weight:600}
@@ -804,7 +805,7 @@ tbody tr:hover{background:var(--surface-2)}
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts"></div>
 <script>
-window.CMP_BUILD = "33cc4f71ae";
+window.CMP_BUILD = "8a662ee018";
 window.CMP_API_URL = "https://script.google.com/macros/s/AKfycbzIXM_b0CbZELvNOamNOFe6tr680EO6qqebVB4QXlrVix1IrsRdfrxKp_sfOFSerFnB0g/exec";
 window.google = { script: { get run() {
   let ok = function () {}, fail = function () {};
@@ -1703,6 +1704,7 @@ function acceptanceTable(rows, inContract) {
 // Trạng thái hồ sơ thanh toán (không còn phê duyệt trong hệ thống): APPROVED = Chờ chi.
 const PAY_ST = {DRAFT: ['Nháp', 'neu'], PENDING: ['Chờ duyệt', 'warn'], APPROVED: ['Chờ chi', 'ok'], PART_PAID: ['Chi một phần', 'vio'], PAID: ['Đã chi', 'info'], REJECTED: ['Từ chối', 'bad']};
 // Chiều dòng tiền theo hợp đồng: OUT = chi (HĐ đầu ra), IN = thu (HĐ đầu vào – CĐT/Tổng thầu trả cho mình).
+const sameMail = e => String(e || '').trim().toLowerCase() === String((S.boot && S.boot.user && S.boot.user.email) || '').trim().toLowerCase();
 const isIn = dir => String(dir || 'OUT').toUpperCase() === 'IN';
 const dirOfC = cid => (L.contract(cid) || {}).contract_direction || 'OUT';
 const PAY_ST_IN = Object.assign({}, PAY_ST, {APPROVED: ['Chờ thu', 'ok'], PART_PAID: ['Thu một phần', 'vio'], PAID: ['Đã thu', 'info']});
@@ -1735,8 +1737,9 @@ function paymentTable(rows, tx, inContract, ctxDir) {
     {h: isIn(ctxDir) ? 'Ngày thu / Hạn' : 'Ngày chi / Hạn TT', f:p => { if (p.status === 'PAID') return fdate(p.payment_date || p.request_date); const dd = daysTo(p.due_date); const li = lateInterest(p, paidOf(p));
       return fdate(p.due_date) + (['APPROVED','PART_PAID'].includes(p.status) && dd != null && dd < 0 ? `<div><span class="pill bad">Quá ${-dd} ngày</span></div>` : '')
         + (li ? `<div class="sub" title="Tạm tính: số còn phải trả × lãi suất × ${li.days} ngày (đã trừ ${li.grace} ngày ân hạn)">${li.amount ? 'Lãi tạm tính ' + moneyShort(li.amount) : 'Trong thời gian ân hạn'}</div>` : ''); }},
-    {h:'Trạng thái', f:p => payPill(p.status, dOf(p))},
-    {h:'', f:p => submitBtn('PAYMENT_REQUEST', p) + `<button class="btn sm ghost" onclick="go('paymentPrint','${esc(p.payment_request_id)}')">${icon('file')} In ĐNTT</button>` + `<button class="btn sm ghost" title="Mở báo cáo dòng tiền tổng kèm đề nghị này để in" onclick="printWithCashflow('${esc(p.payment_request_id)}','${esc(p.contract_id)}')">${icon('chart')} In kèm dòng tiền</button>` + (['APPROVED','PART_PAID'].includes(p.status) && canRole('ACCOUNTANT')
+    {h:'Trạng thái', f:p => { const l = p.status === 'DRAFT' && ((S.boot.workflow || {}).LAST || {})['PAYMENT_REQUEST|' + p.payment_request_id];
+      return l ? `<span class="pill ${l.d === 'REJECTED' ? 'bad' : 'warn'}" title="${esc(l.by + (l.c ? ': ' + l.c : ''))}">${l.d === 'REJECTED' ? 'Bị từ chối' : 'Bị trả lại'}</span><div class="sub">${esc(l.by)}${l.c ? ' – ' + esc(l.c) : ''}</div>` : payPill(p.status, dOf(p)); }},
+    {h:'', f:p => (p.status === 'DRAFT' && !((S.boot.workflow || {}).ACTIVE || {})['PAYMENT_REQUEST|' + p.payment_request_id] && (sameMail(p.requester_email) || S.boot.user.role === 'ADMIN') ? `<button class="btn sm ${((S.boot.workflow || {}).LAST || {})['PAYMENT_REQUEST|' + p.payment_request_id] ? '' : 'ghost'}" onclick="editPaymentRequest('${esc(p.payment_request_id)}')">${icon('edit')} Sửa</button>` : '') + submitBtn('PAYMENT_REQUEST', p) + `<button class="btn sm ghost" onclick="go('paymentPrint','${esc(p.payment_request_id)}')">${icon('file')} In ĐNTT</button>` + `<button class="btn sm ghost" title="Mở báo cáo dòng tiền tổng kèm đề nghị này để in" onclick="printWithCashflow('${esc(p.payment_request_id)}','${esc(p.contract_id)}')">${icon('chart')} In kèm dòng tiền</button>` + (['APPROVED','PART_PAID'].includes(p.status) && canRole('ACCOUNTANT')
       ? `<button class="btn sm ok" onclick='recordPayment(${JSON.stringify({id: p.payment_request_id, code: p.request_code, target: N(p.approved_amount !== '' ? p.approved_amount : p.net_payable), paid: paidOf(p), contract_id: p.contract_id, dir: dOf(p)}).replace(/'/g, '&#39;')})'>${icon('cash')} Ghi nhận ${isIn(dOf(p)) ? 'thu' : 'chi'}</button>` : '')}
   ], rows, {empty: 'Chưa có đề nghị thanh toán.'});
 }
@@ -3022,7 +3025,7 @@ function invoiceRepeater() {
       };
     },
     collect: async form => {
-      const files = qsa('#invList [data-row]', form).map(row => (qs('[data-file]', row).files || [])[0]);
+      const rowsEl = qsa('#invList [data-row]', form), files = rowsEl.map(row => (qs('[data-file]', row).files || [])[0]);
       const out = [];
       for (const [i, g] of invoiceRows().entries()) {
         const label = 'Hóa đơn ' + (i + 1);
@@ -3030,7 +3033,7 @@ function invoiceRepeater() {
           throw new Error(label + ': cần số hóa đơn, ngày hóa đơn và số tiền.');
         out.push({invoice_no: g.invoice_no, invoice_date: g.invoice_date, description: g.description,
           amount_excl_vat: N(parseMoney(g.amount_excl_vat)), vat_amount: N(parseMoney(g.vat_amount)),
-          file: files[i] ? await readPdf(files[i]) : null});
+          file: files[i] ? await readPdf(files[i]) : null, invoice_id: (rowsEl[i] && rowsEl[i].dataset.invoiceId) || ''});
       }
       return out;
     }};
@@ -3126,10 +3129,10 @@ function schedRepeater(st) {
       return r;
     })};
 }
-async function newPaymentRequest(contractId, wantDir, scheduleId) {
+async function newPaymentRequest(contractId, wantDir, scheduleId, edit) {
   if (contractId && !wantDir) wantDir = dirOfC(contractId);
   // Trạng thái chọn đợt nghiệm thu (dùng chung giữa form và danh sách đợt).
-  const st = {rem: [], form: null, recalc: () => {}};
+  const st = {rem: [], form: null, recalc: () => {}, edit: edit || null};
   st.list = () => qs('#accList', st.form);
   st.rows = () => qsa('[data-arow]', st.list()).map(row => ({acceptance_id: qs('[data-acc]', row).value, amount: N(parseMoney(qs('[data-amt]', row).value))}));
   st.chosen = () => st.rows().map(r => r.acceptance_id).filter(Boolean);
@@ -3138,24 +3141,24 @@ async function newPaymentRequest(contractId, wantDir, scheduleId) {
   st.slist = () => qs('#schList', st.form);
   st.srows = () => qsa('[data-srow]', st.slist()).map(row => ({schedule_id: qs('[data-sch]', row).value, amount: N(parseMoney(qs('[data-samt]', row).value))}));
   st.sremainOf = id => (st.srem.find(a => a.schedule_id === id) || {}).remain || 0;
-  st.addS = pick => {
+  st.addS = (pick, amt) => {
     const chosen = st.srows().map(r => r.schedule_id).filter(Boolean), avail = st.srem.filter(a => a.remain > 0.5 && !chosen.includes(a.schedule_id));
     if (!avail.length) { toast(st.srem.length ? 'Các đợt tiến độ đều đã chọn hoặc đã đề nghị hết.' : 'Hợp đồng chưa có lịch tiến độ – mở hợp đồng › tab Tiến độ để lập.', true); return; }
     pick = pick && avail.some(a => a.schedule_id === pick) ? pick : avail[0].schedule_id;
     st.slist().insertAdjacentHTML('beforeend', schedRowHtml(st.srem, chosen, pick));
     const row = st.slist().lastElementChild;
     qs('[data-del]', row).onclick = () => { row.remove(); st.sync(true); };
-    setMoney(qs('[data-samt]', row), st.sremainOf(pick));
+    setMoney(qs('[data-samt]', row), amt != null ? amt : st.sremainOf(pick));
     st.sync(true);
   };
-  st.add = pick => {
+  st.add = (pick, amt) => {
     const avail = st.rem.filter(a => a.remain > 0.5 && !st.chosen().includes(a.acceptance_id));
     if (!avail.length) { toast(st.rem.length ? 'Các đợt nghiệm thu đã duyệt của hợp đồng đều đã chọn hoặc đã đề nghị hết.' : 'Hợp đồng chưa có đợt nghiệm thu đã duyệt còn giá trị để đề nghị.', true); return; }
     pick = pick || avail[0].acceptance_id;
     st.list().insertAdjacentHTML('beforeend', accRowHtml(st.rem, st.chosen(), pick));
     const row = st.list().lastElementChild;
     qs('[data-del]', row).onclick = () => { row.remove(); st.sync(true); };
-    setMoney(qs('[data-amt]', row), st.remainOf(pick));
+    setMoney(qs('[data-amt]', row), amt != null ? amt : st.remainOf(pick));
     st.sync(true);
   };
   st.picked = sel => { setMoney(qs('[data-amt]', sel.closest('[data-arow]')), st.remainOf(sel.value)); st.sync(true); };
@@ -3181,17 +3184,29 @@ async function newPaymentRequest(contractId, wantDir, scheduleId) {
       const c = L.contract(F.contract_id.value) || {};
       if (!F.retention_amount.dataset.manual) setMoney(F.retention_amount, Math.round(total * N(c.retention_rate) / 100));
       if (!F.advance_recovery.dataset.manual) setMoney(F.advance_recovery, Math.min(N((st.adv || {}).balance), Math.round(total * N(c.advance_rate) / 100)));
-      previewCode(st.form, 'request_code', F.contract_id.value, rows.length ? rows[0].acceptance_id : '');
+      if (!st.edit) previewCode(st.form, 'request_code', F.contract_id.value, rows.length ? rows[0].acceptance_id : '');
     }
-    if (changedSet && !has) previewCode(st.form, 'request_code', F.contract_id.value, '');
+    if (changedSet && !has && !st.edit) previewCode(st.form, 'request_code', F.contract_id.value, '');
     st.recalc();
   };
   st.load = async (cid, pickSched) => {
+    const edit = st.edit;
     st.rem = []; st.srem = []; if (st.list()) st.list().innerHTML = ''; if (st.slist()) st.slist().innerHTML = '';
     if (!cid) { st.sync(); return; }
     qs('#accNote', st.form).textContent = 'Đang tải các đợt nghiệm thu / tiến độ…';
     try { [st.rem, st.srem, st.adv] = await Promise.all([callApi('acceptanceRemain', {contract_id: cid}), callApi('scheduleRemain', {contract_id: cid}), callApi('advanceSummary', {contract_id: cid})]); } catch (e) { toast(e.message, true); }
     if (!st.form.isConnected || st.form.elements.contract_id.value !== cid) return;
+    if (edit) {
+      // Đang sửa: phần của chính đề nghị này được cộng trả lại vào "còn lại" rồi vẽ lại đúng các đợt đã chọn.
+      (edit.acceptances || []).forEach(x => { const a = st.rem.find(r => r.acceptance_id === x.acceptance_id);
+        if (a) a.remain += N(x.amount); else st.rem.push({acceptance_id: x.acceptance_id, acceptance_code: x.acceptance_code || x.acceptance_id, remain: N(x.amount), value_incl_vat: N(x.amount)}); });
+      (edit.schedules || []).forEach(x => { const a = st.srem.find(r => r.schedule_id === x.schedule_id); if (a) a.remain += N(x.amount); });
+      if (st.adv && edit.request.request_type !== 'ADVANCE') st.adv.balance = N(st.adv.balance) + N(edit.request.advance_recovery);
+      (edit.acceptances || []).forEach(x => st.add(x.acceptance_id, N(x.amount)));
+      (edit.schedules || []).forEach(x => st.addS(x.schedule_id, N(x.amount)));
+      if (!(edit.acceptances || []).length && !(edit.schedules || []).length) st.sync();
+      return;
+    }
     // Ưu tiên: đợt tiến độ được bấm từ hợp đồng → HĐ đầu vào có đợt tiến độ đến hạn → đợt nghiệm thu còn giá trị.
     const dueS = st.srem.filter(a => a.remain > 0.5).sort((a, b) => String(a.due_date || '9').localeCompare(String(b.due_date || '9')))[0];
     if (pickSched) st.addS(pickSched);
@@ -3205,7 +3220,7 @@ async function newPaymentRequest(contractId, wantDir, scheduleId) {
     IN: '<b>Đề nghị thu</b> gửi CĐT / Tổng thầu (HĐ đầu vào). Lưu xong được <b>trình Kế toán trưởng hoặc Lãnh đạo duyệt</b> trước khi gửi. Duyệt xong → <b>Chờ thu</b>: in Giấy đề nghị gửi đối tác → tiền về thì Kế toán bấm <b>Ghi nhận thu</b>.'};
   const setMode = form => {
     const F = form.elements, cid = F.contract_id.value, IN = isIn(cid ? dirOfC(cid) : wantDir), c = L.contract(cid) || {};
-    qs('.modal-head h3').textContent = IN ? 'Lập đề nghị thu (gửi CĐT / Tổng thầu)' : 'Lập đề nghị thanh toán';
+    qs('.modal-head h3').textContent = edit ? 'Sửa ' + (IN ? 'đề nghị thu ' : 'đề nghị ') + edit.request.request_code : IN ? 'Lập đề nghị thu (gửi CĐT / Tổng thầu)' : 'Lập đề nghị thanh toán';
     const intro = qs('#payIntro', form.closest('.modal')); if (intro) intro.innerHTML = INTRO[IN ? 'IN' : 'OUT'];
     ['beneficiary_name','beneficiary_account','beneficiary_bank','beneficiary_branch'].forEach(n => { const lb = F[n] && F[n].closest('label'); if (lb) lb.hidden = IN; });
     const ra = F.receive_account_id, lb = ra.closest('label'); lb.hidden = !IN;
@@ -3213,11 +3228,15 @@ async function newPaymentRequest(contractId, wantDir, scheduleId) {
       ra.value = c.payer_account_id && opts.some(o => o[0] === c.payer_account_id) ? c.payer_account_id : (opts[0] ? opts[0][0] : ''); }
     form.dataset.dir = IN ? 'IN' : 'OUT';
   };
-  openForm({title: isIn(wantDir) ? 'Lập đề nghị thu (gửi CĐT / Tổng thầu)' : 'Lập đề nghị thanh toán', submit: 'Lưu & trình duyệt',
-    intro: `<span id="payIntro">${INTRO[isIn(wantDir) ? 'IN' : 'OUT']}</span>`,
+  const er = edit ? edit.request : null;
+  openForm({title: edit ? 'Sửa ' + (isIn(wantDir) ? 'đề nghị thu ' : 'đề nghị ') + er.request_code : isIn(wantDir) ? 'Lập đề nghị thu (gửi CĐT / Tổng thầu)' : 'Lập đề nghị thanh toán',
+    submit: edit ? 'Lưu & trình lại' : 'Lưu & trình duyệt',
+    intro: (edit && edit.last_return ? returnNoteHtml(edit.last_return) : '') + `<span id="payIntro">${INTRO[isIn(wantDir) ? 'IN' : 'OUT']}</span>`,
     fields: [
       {name:'contract_id', label:'Hợp đồng', type:'combo', placeholder:'Gõ số HĐ, tên HĐ, đối tác hoặc MST…', required:1, full:1, options: contractOptions(c => ['ACTIVE','COMPLETED'].includes(c.status) && (!wantDir || (c.contract_direction || 'OUT') === wantDir)), value: contractId,
-        hint: wantDir ? (isIn(wantDir) ? 'Hợp đồng đầu vào (ký với CĐT / Tổng thầu) đã được duyệt' : 'Hợp đồng đầu ra (ký với NCC / thầu phụ) đã được duyệt') : 'Chỉ hợp đồng đã được duyệt', init: f => setMode(f)},
+        disabled: edit ? 1 : 0,
+        hint: edit ? 'Không đổi hợp đồng khi sửa đề nghị' : wantDir ? (isIn(wantDir) ? 'Hợp đồng đầu vào (ký với CĐT / Tổng thầu) đã được duyệt' : 'Hợp đồng đầu ra (ký với NCC / thầu phụ) đã được duyệt') : 'Chỉ hợp đồng đã được duyệt',
+        init: f => { setMode(f); if (edit) { setTimeout(() => prefillPaymentForm(f, edit)); qsa('[data-combo="contract_id"] input, [data-combo="contract_id"] button', f).forEach(x => x.disabled = true); } }},
       {type:'section', label:'Đợt nghiệm thu', hint:'Gộp được nhiều đợt vào một lần thanh toán: bấm "Thêm đợt nghiệm thu". Không chọn đợt nào nếu là tạm ứng.'},
       accRepeater(st),
       {type:'section', label:'Đợt tiến độ HĐ', hint:'Thu / thanh toán theo tiến độ đã ký trong hợp đồng (VD bán căn hộ: đợt ký HĐ, xong móng, bàn giao…) – không cần nghiệm thu.'},
@@ -3270,10 +3289,41 @@ async function newPaymentRequest(contractId, wantDir, scheduleId) {
         throw new Error('Chuyển khoản: cần nhập Số tài khoản và Ngân hàng của đơn vị hưởng.');
       if (!o.acceptances || !o.acceptances.length) delete o.acceptances;
       if (!o.schedules || !o.schedules.length) delete o.schedules;
-      const r = await callApi('createPaymentRequest', o);
+      if (edit) { o.payment_request_id = er.payment_request_id; o.contract_id = er.contract_id; }
+      const r = await callApi(edit ? 'updatePaymentRequest' : 'createPaymentRequest', o);
+      if (edit) return refresh('Đã sửa và trình lại ' + (isIn(r.direction) ? 'đề nghị thu ' : 'đề nghị ') + r.request_code + '.');
       refresh('Đã lập ' + (isIn(r.direction) ? 'đề nghị thu ' : 'đề nghị ') + r.request_code + (r.acceptance_count > 1 ? ' (gộp ' + r.acceptance_count + ' đợt nghiệm thu)' : '') + ' và trình Kế toán trưởng / Lãnh đạo duyệt. Duyệt xong hồ sơ chuyển sang Chờ chi.');
     }
   });
+}
+// Hộp lý do trả lại / từ chối (hiện ở đầu form sửa).
+function returnNoteHtml(l) {
+  return `<span class="return-note"><b>${l.decision === 'REJECTED' ? 'Bị từ chối' : 'Bị trả lại'}</b> bởi ${esc(l.by)}${l.at ? ' · ' + fdate(l.at) : ''}${l.comment ? ': <i>' + esc(l.comment) + '</i>' : ''}</span>`;
+}
+// Điền sẵn form sửa đề nghị: các ô thông tin, khoản khấu trừ (giữ như đã nhập), hóa đơn (giữ file cũ nếu không chọn file mới).
+function prefillPaymentForm(form, edit) {
+  const F = form.elements, r = edit.request;
+  if (F.code_preview) F.code_preview.value = r.request_code || '';
+  ['request_date','due_date','description','payment_method','beneficiary_name','beneficiary_account','beneficiary_bank','beneficiary_branch','document_url'].forEach(k => {
+    if (F[k] && r[k] != null && r[k] !== '') F[k].value = String(r[k]).substring(0, k.endsWith('_date') ? 10 : 9999); });
+  ['gross_amount','advance_recovery','retention_amount','other_deduction'].forEach(k => { if (F[k]) { setMoney(F[k], r[k]); F[k].dataset.manual = '1'; } });
+  (edit.invoices || []).forEach(v => {
+    const add = qs('#invAdd', form); if (!add) return; add.click();
+    const row = qs('#invList', form).lastElementChild; row.dataset.invoiceId = v.invoice_id;
+    const set = (k, val) => { const el = qs(`[data-k="${k}"]`, row); if (el) el.value = val; };
+    set('invoice_no', v.invoice_no); set('invoice_date', String(v.invoice_date || '').substring(0, 10)); set('description', v.description);
+    const ex = qs('[data-k=amount_excl_vat]', row), vt = qs('[data-k=vat_amount]', row); setMoney(ex, v.amount_excl_vat); setMoney(vt, v.vat_amount);
+    if (v.file_url) qs('[data-file]', row).closest('label').insertAdjacentHTML('beforeend', `<small class="muted">Đã có file: <a href="${esc(v.file_url)}" target="_blank" rel="noopener">${esc(v.file_name || 'hóa đơn')}</a> – để trống để giữ nguyên</small>`);
+  });
+  qs('#invList', form) && qs('#invList', form).dispatchEvent(new Event('input', {bubbles: true}));
+}
+// Mở form sửa đề nghị thu / chi / tạm ứng (người lập; đề nghị Nháp hoặc bị trả lại).
+async function editPaymentRequest(id) {
+  const e = await callApi('paymentRequestForEdit', {payment_request_id: id});
+  if (!e.can_edit) return toast('Chỉ người lập được sửa đề nghị đang Nháp / bị trả lại.', true);
+  const r = e.request;
+  if (r.request_type === 'ADVANCE') return newAdvanceRequest(r.contract_id, e);
+  newPaymentRequest(r.contract_id, dirOfC(r.contract_id), '', e);
 }
 // Ẩn/hiện các ô thông tin chi theo lựa chọn "Tình trạng chi".
 function togglePayNow(form) {
@@ -3710,28 +3760,31 @@ function advanceView(d, c, id, canOps) {
       {h:'Số thu hồi', num:1, f:x => M(x.amount)}, {h:'Trạng thái', f:x => payPill(x.status, c.contract_direction)}
     ], a.recoveries || [], {empty: 'Chưa thu hồi khoản nào.'})}`;
 }
-function newAdvanceRequest(contractId) {
-  const c = L.contract(contractId) || {}, IN = isIn(c.contract_direction), a = (S.curAdvance && S.curAdvance.contract_id === contractId) ? S.curAdvance.a : null;
+function newAdvanceRequest(contractId, edit) {
+  const c = L.contract(contractId) || {}, IN = isIn(c.contract_direction), er = edit ? edit.request : null;
+  let a = (S.curAdvance && S.curAdvance.contract_id === contractId) ? Object.assign({}, S.curAdvance.a) : null;
+  if (a && er) a.available = N(a.available) + N(er.gross_amount); // sửa: phần của chính đề nghị được cộng trả lại
   const sp = supOfId(c.supplier_id);
-  openForm({title: 'Lập đề nghị tạm ứng – HĐ ' + (c.contract_code || ''), submit: 'Lưu & trình duyệt',
-    intro: (a ? `Hạn mức <b>${money(a.limit)}</b>${a.no_rate ? ' (HĐ chưa ghi tỷ lệ tạm ứng – tối đa giá trị HĐ)' : ' = ' + nfr.format(a.rate) + '% giá trị HĐ gồm VAT'} · còn được đề nghị <b>${money(a.available)}</b>. ` : '')
+  openForm({title: (er ? 'Sửa đề nghị tạm ứng ' + er.request_code : 'Lập đề nghị tạm ứng – HĐ ' + (c.contract_code || '')), submit: er ? 'Lưu & trình lại' : 'Lưu & trình duyệt',
+    intro: (er && edit.last_return ? returnNoteHtml(edit.last_return) + '<br>' : '') + (a ? `Hạn mức <b>${money(a.limit)}</b>${a.no_rate ? ' (HĐ chưa ghi tỷ lệ tạm ứng – tối đa giá trị HĐ)' : ' = ' + nfr.format(a.rate) + '% giá trị HĐ gồm VAT'} · còn được đề nghị <b>${money(a.available)}</b>. ` : '')
       + 'Đi cùng luồng: Kế toán trưởng / Lãnh đạo duyệt → Chờ chi → In Giấy đề nghị tạm ứng → Kế toán ghi nhận chi. Khoản tạm ứng được thu hồi dần trong các lần thanh toán sau.'
       + (!IN && a && !a.guarantee_count ? '<br><b style="color:var(--warn)">Chưa có bảo lãnh tạm ứng còn hiệu lực</b> – thêm ở tab Bảo lãnh nếu HĐ yêu cầu.' : ''),
     fields: [
-      {name:'gross_amount', label:'Số tiền tạm ứng (₫)', type:'money', required:1, value: a ? a.available : '', min:0},
-      {name:'request_date', label:'Ngày đề nghị', type:'date', value:today(), required:1},
-      {name:'due_date', label:'Hạn chi tạm ứng', type:'date'},
-      {name:'description', label:'Nội dung', type:'textarea', full:1, value: 'Tạm ứng theo Hợp đồng số ' + (c.contract_code || '')},
-      {name:'payment_method', label:'Hình thức', type:'select', required:1, value:'CK', options:[['CK','Chuyển khoản (CK)'],['TM','Tiền mặt (TM)']]},
+      {name:'gross_amount', label:'Số tiền tạm ứng (₫)', type:'money', required:1, value: er ? er.gross_amount : a ? a.available : '', min:0},
+      {name:'request_date', label:'Ngày đề nghị', type:'date', value: er ? String(er.request_date || '').substring(0, 10) : today(), required:1},
+      {name:'due_date', label:'Hạn chi tạm ứng', type:'date', value: er ? String(er.due_date || '').substring(0, 10) : ''},
+      {name:'description', label:'Nội dung', type:'textarea', full:1, value: er ? er.description : 'Tạm ứng theo Hợp đồng số ' + (c.contract_code || '')},
+      {name:'payment_method', label:'Hình thức', type:'select', required:1, value: er ? er.payment_method : 'CK', options:[['CK','Chuyển khoản (CK)'],['TM','Tiền mặt (TM)']]},
       ...(IN ? [{name:'receive_account_id', label:'Tài khoản nhận tiền (của pháp nhân)', type:'select', full:1, options: bankOptions(c.company_id), value: c.payer_account_id}]
-        : [{name:'beneficiary_name', label:'Đơn vị hưởng', value: sp.supplier_name || ''}, {name:'beneficiary_account', label:'Số tài khoản', value: sp.bank_account || ''},
-           {name:'beneficiary_bank', label:'Tại ngân hàng', value: sp.bank_name || ''}, {name:'beneficiary_branch', label:'Chi nhánh', value: sp.bank_branch || ''}])
+        : [{name:'beneficiary_name', label:'Đơn vị hưởng', value: er ? er.beneficiary_name : sp.supplier_name || ''}, {name:'beneficiary_account', label:'Số tài khoản', value: er ? er.beneficiary_account : sp.bank_account || ''},
+           {name:'beneficiary_bank', label:'Tại ngân hàng', value: er ? er.beneficiary_bank : sp.bank_name || ''}, {name:'beneficiary_branch', label:'Chi nhánh', value: er ? er.beneficiary_branch : sp.bank_branch || ''}])
     ],
     onSubmit: async o => {
       o.contract_id = contractId; o.request_type = 'ADVANCE'; o.submit = true;
-      const r = await callApi('createPaymentRequest', o);
+      if (er) o.payment_request_id = er.payment_request_id;
+      const r = await callApi(er ? 'updatePaymentRequest' : 'createPaymentRequest', o);
       S.ui.contract = {tab: 'advance', id: contractId};
-      refresh('Đã lập đề nghị tạm ứng ' + r.request_code + ' và trình duyệt.');
+      refresh((er ? 'Đã sửa và trình lại đề nghị tạm ứng ' : 'Đã lập đề nghị tạm ứng ') + r.request_code + (er ? '.' : ' và trình duyệt.'));
     }});
 }
 function recordAdvanceOpening(contractId) {
