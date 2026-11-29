@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-build="3c7de8f664" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="vi" data-build="8d632d8fbb" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Contract Pro</title>
 <meta name="theme-color" content="#efeee7">
@@ -805,7 +805,7 @@ tbody tr:hover{background:var(--surface-2)}
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts"></div>
 <script>
-window.CMP_BUILD = "3c7de8f664";
+window.CMP_BUILD = "8d632d8fbb";
 window.CMP_API_URL = "https://script.google.com/macros/s/AKfycbzIXM_b0CbZELvNOamNOFe6tr680EO6qqebVB4QXlrVix1IrsRdfrxKp_sfOFSerFnB0g/exec";
 window.google = { script: { get run() {
   let ok = function () {}, fail = function () {};
@@ -1410,7 +1410,7 @@ PAGES.dashboard = function () {
   const mobile = `<div class="m-only">
     <div class="m-hero"><h1>${esc(greet)},<br>${esc(String(S.boot.user.name || '').split(' ').slice(-1)[0])}!</h1><button class="btn" onclick="go('kanban')">Tiến trình</button></div>
     <div class="card" style="margin-bottom:12px"><div class="card-head"><h2>Phải trả (HĐ đầu ra)</h2><small>${d.contract_count} HĐ</small></div>
-      <div class="m-bars"><div class="big">${moneyShort(d.contract_value)} <small>giá trị HĐ</small></div>
+      <div class="m-bars"><div class="big">${moneyShort(d.contract_value)} <small>giá trị HĐ gồm VAT</small></div>
         ${mBar('Đã nghiệm thu', accPct, '')}${mBar('Đã chi / nghiệm thu', paidPct, 'c2', 1)}${mBar('Còn phải trả', outPct, 'c3')}${mBar('Quá hạn chi', odPct, 'c4', 1)}</div></div>
     ${N((d.receivable || {}).contract_count) ? `<div class="card" style="margin-bottom:12px" onclick="go('receivables')"><div class="card-head"><h2>Phải thu (HĐ đầu vào)</h2><small>${d.receivable.contract_count} HĐ</small></div>
       <div class="m-bars"><div class="big">${moneyShort(d.receivable.outstanding)} <small>còn phải thu</small></div>
@@ -1424,7 +1424,7 @@ PAGES.dashboard = function () {
     <div class="actions">${canRole('CONTRACT') ? `<button class="btn" onclick="newContract()">${icon('plus')} Tạo hợp đồng</button>` : ''}</div></div>
   <div class="sec-label">Phải trả · HĐ đầu ra (NCC / thầu phụ)</div>
   <div class="grid kpis">
-    <div class="card kpi"><div class="lbl">Giá trị HĐ đầu ra${goBtn('contracts', 'Giá trị HĐ đầu ra')}</div><div class="val">${M(d.contract_value)}</div><div class="sub"><b>${d.contract_count}</b> hợp đồng · trước VAT</div></div>
+    <div class="card kpi"><div class="lbl">Giá trị HĐ đầu ra${goBtn('contracts', 'Giá trị HĐ đầu ra')}</div><div class="val">${M(d.contract_value)}</div><div class="sub"><b>${d.contract_count}</b> hợp đồng · gồm VAT</div></div>
     <div class="card kpi"><div class="lbl">Đã nghiệm thu${goBtn('acceptance', 'Đã nghiệm thu')}</div><div class="val">${M(d.accepted_value)}</div><div class="sub"><b>${nf1.format(accPct)}%</b> giá trị hợp đồng</div></div>
     <div class="card kpi"><div class="lbl">Đã chi thực tế${goBtn('payments', 'Đã chi thực tế')}</div><div class="val">${M(d.paid_value)}</div><div class="sub"><b>${nf1.format(paidPct)}%</b> giá trị nghiệm thu</div></div>
     <div class="card kpi"><div class="lbl">Còn phải trả${goBtn('payments', 'Còn phải trả')}</div><div class="val">${M(d.outstanding_payable)}</div><div class="sub">${(d.overdue_payments || []).length ? `<b class="bad">${moneyShort(overdueSum)} quá hạn</b> · ${(d.overdue_payments || []).length} đề nghị` : 'Không có khoản quá hạn'}</div></div>
@@ -1463,7 +1463,7 @@ function recvBlock(d) {
   const net = N(d.net_cash);
   return `<div class="sec-label">Phải thu · HĐ đầu vào (CĐT / Tổng thầu)</div>
   <div class="grid kpis recv">
-    <div class="card kpi"><div class="lbl">Giá trị HĐ đầu vào<button class="go" onclick="go('receivables')" aria-label="Công nợ phải thu">${icon('upr')}</button></div><div class="val">${M(r.contract_value)}</div><div class="sub"><b>${nf0.format(r.contract_count)}</b> hợp đồng · đã nghiệm thu ${moneyShort(r.accepted_value)}</div></div>
+    <div class="card kpi"><div class="lbl">Giá trị HĐ đầu vào<button class="go" onclick="go('receivables')" aria-label="Công nợ phải thu">${icon('upr')}</button></div><div class="val">${M(r.contract_value)}</div><div class="sub"><b>${nf0.format(r.contract_count)}</b> hợp đồng · gồm VAT · đã nghiệm thu ${moneyShort(r.accepted_value)}</div></div>
     <div class="card kpi"><div class="lbl">Đã thu</div><div class="val">${M(r.received)}</div><div class="sub"><b>${nf1.format(pct(r.received, r.accepted_value))}%</b> giá trị nghiệm thu</div></div>
     <div class="card kpi"><div class="lbl">Còn phải thu<button class="go" onclick="go('receivables')" aria-label="Công nợ phải thu">${icon('upr')}</button></div><div class="val">${M(r.outstanding)}</div><div class="sub">${N(r.overdue_count) ? `<b class="bad">${moneyShort(r.overdue_amount)} quá hạn</b> · ${r.overdue_count} đề nghị` : 'Không có khoản quá hạn'}${N(r.unbilled) ? ` · ${moneyShort(r.unbilled)} chưa đề nghị thu` : ''}</div></div>
     <div class="card kpi net ${net < 0 ? 'neg' : ''}"><div class="lbl">Dòng tiền thuần</div><div class="val">${net < 0 ? '−' : ''}${M(Math.abs(net))}</div><div class="sub">Đã thu ${moneyShort(r.received)} − đã chi ${moneyShort(d.paid_value)}</div></div>
@@ -1823,7 +1823,7 @@ PAGES.acceptance = function () {
 PAGES.payments = function () {
   const pui = S.ui.payments || (S.ui.payments = {status: '', q: '', dir: ''}), pdir = pui.dir || '';
   const vv = pdir === 'IN' ? 'thu' : pdir === 'OUT' ? 'chi' : 'chi / thu';
-  serverListPage({key: 'payments', table: 'PAYMENT_REQUEST', dirs: 1, redraw: () => PAGES.payments(), title: 'Thanh toán – Thu & Chi', desc: '<b>Chi</b>: HĐ đầu ra (trả NCC / thầu phụ). <b>Thu</b>: HĐ đầu vào (CĐT / Tổng thầu trả cho mình). Lập đề nghị → Kế toán trưởng / Lãnh đạo duyệt → Chờ chi → In ĐNTT → Kế toán ghi nhận chi. Thực trả theo đề nghị = giá trị đề nghị − thu hồi tạm ứng − giữ lại bảo hành − khấu trừ khác; số chi thực tế có thể khác đề nghị.',
+  serverListPage({key: 'payments', table: 'PAYMENT_REQUEST', dirs: 1, redraw: () => PAGES.payments(), title: 'Thanh toán – Thu & Chi', desc: '<b>Chi</b>: HĐ đầu ra (trả NCC / thầu phụ). <b>Thu</b>: HĐ đầu vào (CĐT / Tổng thầu trả cho mình). Lập đề nghị → Kế toán trưởng duyệt → Chờ chi → In ĐNTT → Kế toán ghi nhận chi. Thực trả theo đề nghị = giá trị đề nghị − thu hồi tạm ứng − giữ lại bảo hành − khấu trừ khác; số chi thực tế có thể khác đề nghị.',
     action: canRole('CONTRACT','ACCOUNTANT') ? `<button class="btn ghost" onclick="newPaymentRequest('', 'IN')">${icon('plus')} Lập đề nghị thu</button><button class="btn" onclick="newPaymentRequest('', 'OUT')">${icon('plus')} Lập đề nghị thanh toán</button>` : '',
     statuses: ['PENDING','APPROVED','PART_PAID','PAID','DRAFT','REJECTED'], labels: {DRAFT: 'Nháp', PENDING: 'Chờ duyệt', APPROVED: 'Chờ ' + vv, PART_PAID: pdir === 'IN' ? 'Thu một phần' : pdir === 'OUT' ? 'Chi một phần' : 'Một phần', PAID: 'Đã ' + vv, REJECTED: 'Từ chối'}, render: r => paymentTable(r, null, false),
     after: `<div class="card" style="margin-top:14px"><div class="card-head"><h2>Giao dịch ${vv} tiền gần đây</h2><small id="txCount"></small></div><div id="txRecent">${skeletonRows(4)}</div></div>`,
@@ -2837,7 +2837,7 @@ function newContract(rec) {
   }
   openForm({title: edit ? 'Sửa hợp đồng – ' + rec.contract_code : 'Tạo hợp đồng mới', submit: edit ? 'Lưu thay đổi' : 'Lưu hợp đồng',
     intro: edit ? (approved ? 'Hợp đồng đã duyệt: giá trị, VAT, pháp nhân, dự án, đối tác bị khóa' + (isAdmin ? ' (Quản trị vẫn sửa được để đính chính)' : '') + ' – điều chỉnh giá trị qua <b>Phụ lục</b>.' : 'Hợp đồng chưa duyệt: sửa được mọi thông tin, sau đó bấm <b>Trình duyệt</b>.')
-      : 'Hợp đồng lưu ở trạng thái <b>Nháp</b> → bấm <b>Trình duyệt</b> → <b>Kế toán trưởng hoặc Lãnh đạo</b> duyệt → Đang thực hiện (mới lập được nghiệm thu, thanh toán).',
+      : 'Hợp đồng lưu ở trạng thái <b>Nháp</b> → bấm <b>Trình duyệt</b> → <b>Kế toán trưởng</b> duyệt → Đang thực hiện (mới lập được nghiệm thu, thanh toán).',
     fields,
     calc: o => { const v = N(o.original_value_excl_vat), vat = Math.round(v * N(o.vat_rate) / 100);
       return lineCalc([['Giá trị trước VAT', money(v)], ['VAT ' + nf1.format(N(o.vat_rate)) + '%', money(vat)], ['Tổng gồm VAT', money(v + vat), 'total'],
@@ -3218,8 +3218,8 @@ async function newPaymentRequest(contractId, wantDir, scheduleId, edit) {
   const supOf = cid => { const c = L.contract(cid); return (c && (S.boot.lookups.suppliers || []).find(x => x.supplier_id === c.supplier_id)) || {}; };
   const payerOf = cid => { const b = bankAccount((L.contract(cid) || {}).payer_account_id); return b ? bankLabel(b) : ''; };
   const netOf = o => N(o.gross_amount) - N(o.advance_recovery) - N(o.retention_amount) - N(o.other_deduction);
-  const INTRO = {OUT: 'Lưu xong hồ sơ được <b>trình Kế toán trưởng hoặc Lãnh đạo duyệt</b>. Duyệt xong → <b>Chờ chi</b>: in Giấy đề nghị (nút In ĐNTT) → Kế toán chi và bấm <b>Ghi nhận chi</b>.',
-    IN: '<b>Đề nghị thu</b> gửi CĐT / Tổng thầu (HĐ đầu vào). Lưu xong được <b>trình Kế toán trưởng hoặc Lãnh đạo duyệt</b> trước khi gửi. Duyệt xong → <b>Chờ thu</b>: in Giấy đề nghị gửi đối tác → tiền về thì Kế toán bấm <b>Ghi nhận thu</b>.'};
+  const INTRO = {OUT: 'Lưu xong hồ sơ được <b>trình Kế toán trưởng duyệt</b>. Duyệt xong → <b>Chờ chi</b>: in Giấy đề nghị (nút In ĐNTT) → Kế toán chi và bấm <b>Ghi nhận chi</b>.',
+    IN: '<b>Đề nghị thu</b> gửi CĐT / Tổng thầu (HĐ đầu vào). Lưu xong được <b>trình Kế toán trưởng duyệt</b> trước khi gửi. Duyệt xong → <b>Chờ thu</b>: in Giấy đề nghị gửi đối tác → tiền về thì Kế toán bấm <b>Ghi nhận thu</b>.'};
   const setMode = form => {
     const F = form.elements, cid = F.contract_id.value, IN = isIn(cid ? dirOfC(cid) : wantDir), c = L.contract(cid) || {};
     qs('.modal-head h3').textContent = edit ? 'Sửa ' + (IN ? 'đề nghị thu ' : 'đề nghị ') + edit.request.request_code : IN ? 'Lập đề nghị thu (gửi CĐT / Tổng thầu)' : 'Lập đề nghị thanh toán';
@@ -3294,7 +3294,7 @@ async function newPaymentRequest(contractId, wantDir, scheduleId, edit) {
       if (edit) { o.payment_request_id = er.payment_request_id; o.contract_id = er.contract_id; }
       const r = await callApi(edit ? 'updatePaymentRequest' : 'createPaymentRequest', o);
       if (edit) return refresh('Đã sửa và trình lại ' + (isIn(r.direction) ? 'đề nghị thu ' : 'đề nghị ') + r.request_code + '.');
-      refresh('Đã lập ' + (isIn(r.direction) ? 'đề nghị thu ' : 'đề nghị ') + r.request_code + (r.acceptance_count > 1 ? ' (gộp ' + r.acceptance_count + ' đợt nghiệm thu)' : '') + ' và trình Kế toán trưởng / Lãnh đạo duyệt. Duyệt xong hồ sơ chuyển sang Chờ chi.');
+      refresh('Đã lập ' + (isIn(r.direction) ? 'đề nghị thu ' : 'đề nghị ') + r.request_code + (r.acceptance_count > 1 ? ' (gộp ' + r.acceptance_count + ' đợt nghiệm thu)' : '') + ' và trình Kế toán trưởng duyệt. Duyệt xong hồ sơ chuyển sang Chờ chi.');
     }
   });
 }
@@ -3790,7 +3790,7 @@ function newAdvanceRequest(contractId, edit) {
   const sp = supOfId(c.supplier_id);
   openForm({title: (er ? 'Sửa đề nghị tạm ứng ' + er.request_code : 'Lập đề nghị tạm ứng – HĐ ' + (c.contract_code || '')), submit: er ? 'Lưu & trình lại' : 'Lưu & trình duyệt',
     intro: (er && edit.last_return ? returnNoteHtml(edit.last_return) + '<br>' : '') + (a ? `Hạn mức <b>${money(a.limit)}</b>${a.no_rate ? ' (HĐ chưa ghi tỷ lệ tạm ứng – tối đa giá trị HĐ)' : ' = ' + nfr.format(a.rate) + '% giá trị HĐ gồm VAT'} · còn được đề nghị <b>${money(a.available)}</b>. ` : '')
-      + 'Đi cùng luồng: Kế toán trưởng / Lãnh đạo duyệt → Chờ chi → In Giấy đề nghị tạm ứng → Kế toán ghi nhận chi. Khoản tạm ứng được thu hồi dần trong các lần thanh toán sau.'
+      + 'Đi cùng luồng: Kế toán trưởng duyệt → Chờ chi → In Giấy đề nghị tạm ứng → Kế toán ghi nhận chi. Khoản tạm ứng được thu hồi dần trong các lần thanh toán sau.'
       + (!IN && a && !a.guarantee_count ? '<br><b style="color:var(--warn)">Chưa có bảo lãnh tạm ứng còn hiệu lực</b> – thêm ở tab Bảo lãnh nếu HĐ yêu cầu.' : ''),
     fields: [
       {name:'gross_amount', label:'Số tiền tạm ứng (₫)', type:'money', required:1, value: er ? er.gross_amount : a ? a.available : '', min:0},
@@ -4080,7 +4080,7 @@ function editAcceptance(id) {
   const a = (S.accRows || {})[id]; if (!a) return toast('Không tìm thấy đợt nghiệm thu – tải lại trang.', true);
   const c = L.contract(a.contract_id);
   openForm({title: 'Sửa nghiệm thu – ' + a.acceptance_code, submit: 'Lưu thay đổi',
-    intro: a.status === 'APPROVED' ? 'Đợt đã duyệt: chỉ Quản trị sửa để đính chính, khi chưa có đề nghị thanh toán.' : 'Sửa xong bấm <b>Trình duyệt</b> để gửi Lãnh đạo.',
+    intro: a.status === 'APPROVED' ? 'Đợt đã duyệt: chỉ Quản trị sửa để đính chính, khi chưa có đề nghị thanh toán.' : 'Sửa xong bấm <b>Trình duyệt</b> để gửi Kế toán trưởng.',
     fields: [
       {name:'acceptance_date', label:'Ngày nghiệm thu', type:'date', required:1, value:a.acceptance_date},
       {name:'document_url', label:'Link biên bản (Drive)', value:a.document_url},
