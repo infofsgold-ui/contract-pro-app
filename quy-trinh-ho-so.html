@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow"><link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
+<script>try{var t=new URLSearchParams(location.search).get('theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head><body>
+<title>Quy trình hồ sơ Contract Pro – Dự toán, Hợp đồng, Nghiệm thu, Thanh toán</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Lexend:wght@500;600;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Bố cục: một cột đọc ~ 920px; sơ đồ rộng cuộn ngang trong khung riêng; hướng dẫn theo từng tài khoản dạng thẻ có mã màu vai trò. */
+:root{
+  --bg:#f5f7fa; --surface:#ffffff; --fg:#182233; --muted:#5b6678; --line:#dde3ec; --band:#eef2f7;
+  --accent:#1f5fbf; --accent-soft:#e4edfb;
+  --st-draft:#7a8496; --st-pending:#b7791f; --st-ok:#2f855a; --st-wait:#127c8a; --st-paid:#2b5fb3; --st-bad:#c53030;
+  --st-draft-bg:#eef0f4; --st-pending-bg:#fdf3dc; --st-ok-bg:#e3f4ea; --st-wait-bg:#ddf2f4; --st-paid-bg:#e2ebfa; --st-bad-bg:#fbe5e5;
+  --r-contract:#1f5fbf; --r-acc:#127c8a; --r-ktt:#7a4fc4; --r-lead:#b7791f; --r-admin:#2d3748; --r-view:#7a8496;
+  --f-display:"Lexend","Be Vietnam Pro",system-ui,sans-serif; --f-body:"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif; --f-mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f141c; --surface:#161d28; --fg:#e6ebf2; --muted:#9aa6b8; --line:#2a3443; --band:#131a24;
+  --accent:#6ea2ff; --accent-soft:#1b2a44;
+  --st-draft:#a3adbd; --st-pending:#e2b04a; --st-ok:#5ccf8f; --st-wait:#4fc3d2; --st-paid:#7fa8f0; --st-bad:#f07a7a;
+  --st-draft-bg:#222a36; --st-pending-bg:#3a2f14; --st-ok-bg:#16352a; --st-wait-bg:#123138; --st-paid-bg:#1a2a48; --st-bad-bg:#3d1c1c;
+  --r-contract:#6ea2ff; --r-acc:#4fc3d2; --r-ktt:#b394f0; --r-lead:#e2b04a; --r-admin:#c3ccda; --r-view:#a3adbd; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f141c; --surface:#161d28; --fg:#e6ebf2; --muted:#9aa6b8; --line:#2a3443; --band:#131a24;
+  --accent:#6ea2ff; --accent-soft:#1b2a44;
+  --st-draft:#a3adbd; --st-pending:#e2b04a; --st-ok:#5ccf8f; --st-wait:#4fc3d2; --st-paid:#7fa8f0; --st-bad:#f07a7a;
+  --st-draft-bg:#222a36; --st-pending-bg:#3a2f14; --st-ok-bg:#16352a; --st-wait-bg:#123138; --st-paid-bg:#1a2a48; --st-bad-bg:#3d1c1c;
+  --r-contract:#6ea2ff; --r-acc:#4fc3d2; --r-ktt:#b394f0; --r-lead:#e2b04a; --r-admin:#c3ccda; --r-view:#a3adbd; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.6;margin:0}
+.wrap{max-width:980px;margin:0 auto;padding-block:40px 72px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:44px}
+h1,h2,h3{font-family:var(--f-display);line-height:1.25;text-wrap:balance;margin:0}
+h1{font-size:clamp(26px,4vw,36px);font-weight:700;letter-spacing:-.01em}
+h2{font-size:22px;font-weight:600}
+h3{font-size:17px;font-weight:600}
+p{margin:0}
+.lead{color:var(--muted);max-width:68ch;font-size:16px}
+.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:600}
+header{display:grid;gap:12px}
+.steps5{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;padding:0;list-style:none}
+.steps5 li{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:5px 14px 5px 6px;font-weight:600;font-size:14px}
+.steps5 b{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--accent);color:var(--surface);font-size:12px}
+section{display:grid;gap:16px;min-width:0}
+.sec-head{display:grid;gap:6px}
+.sec-head p{color:var(--muted);max-width:70ch}
+code,.code{font-family:var(--f-mono);font-size:.88em;background:var(--accent-soft);color:var(--fg);padding:1px 6px;border-radius:5px;white-space:nowrap}
+.btn-l{font-weight:600;color:var(--accent);white-space:nowrap}
+.btn-l::before{content:"[";color:var(--muted);font-weight:400}.btn-l::after{content:"]";color:var(--muted);font-weight:400}
+
+/* Sơ đồ */
+figure{margin:0;display:grid;gap:10px;min-width:0}
+.diagram{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow-x:auto;padding:8px}
+.diagram svg{display:block;width:100%;min-width:900px;height:auto;color:var(--fg)}
+figcaption{color:var(--muted);font-size:13.5px;max-width:80ch}
+.lane{fill:var(--band)}
+.lane-t{font-family:var(--f-display);font-size:13px;font-weight:600;letter-spacing:.06em;fill:var(--muted)}
+.col-t{font-size:12px;font-weight:600;fill:var(--muted);letter-spacing:.04em}
+.pill{stroke-width:1.5}
+.pill-t{font-size:13px;font-weight:600;text-anchor:middle;dominant-baseline:middle}
+.p-draft{fill:var(--st-draft-bg);stroke:var(--st-draft)}.t-draft{fill:var(--st-draft)}
+.p-pend{fill:var(--st-pending-bg);stroke:var(--st-pending)}.t-pend{fill:var(--st-pending)}
+.p-ok{fill:var(--st-ok-bg);stroke:var(--st-ok)}.t-ok{fill:var(--st-ok)}
+.p-wait{fill:var(--st-wait-bg);stroke:var(--st-wait)}.t-wait{fill:var(--st-wait)}
+.p-paid{fill:var(--st-paid-bg);stroke:var(--st-paid);stroke-width:2.5}.t-paid{fill:var(--st-paid)}
+.p-bad{fill:var(--st-bad-bg);stroke:var(--st-bad)}.t-bad{fill:var(--st-bad)}
+.p-act{fill:var(--surface);stroke:var(--muted);stroke-dasharray:4 3}.t-act{fill:var(--muted)}
+.edge{stroke:currentColor;stroke-width:1.4;fill:none}
+.edge-back{stroke:var(--st-pending);stroke-width:1.3;fill:none;stroke-dasharray:5 4}
+.edge-bad{stroke:var(--st-bad);stroke-width:1.3;fill:none}
+.edge-dep{stroke:var(--accent);stroke-width:1.6;fill:none}
+.lbl{font-size:11.5px;text-anchor:middle;fill:currentColor;font-weight:600}
+.who{font-size:10.5px;text-anchor:middle;fill:var(--muted)}
+.lbl-back{font-size:11px;text-anchor:middle;fill:var(--st-pending);font-weight:600}
+.lbl-bad{font-size:11px;fill:var(--st-bad);font-weight:600}
+.lbl-dep{font-size:11.5px;fill:var(--accent);font-weight:600}
+
+/* Bảng trạng thái */
+.tbl-wrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:14px}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:14px}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);font-weight:600;background:var(--band)}
+tr:last-child td{border-bottom:0}
+td.grp{font-family:var(--f-display);font-weight:600;white-space:nowrap}
+.st{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:13px;padding:2px 10px;border-radius:999px;white-space:nowrap}
+.st::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.s-draft{color:var(--st-draft);background:var(--st-draft-bg)}.s-pend{color:var(--st-pending);background:var(--st-pending-bg)}
+.s-ok{color:var(--st-ok);background:var(--st-ok-bg)}.s-wait{color:var(--st-wait);background:var(--st-wait-bg)}
+.s-paid{color:var(--st-paid);background:var(--st-paid-bg)}.s-bad{color:var(--st-bad);background:var(--st-bad-bg)}
+
+/* Hướng dẫn theo tài khoản */
+.role-nav{display:flex;flex-wrap:wrap;gap:8px}
+.role-nav a{display:inline-flex;align-items:center;gap:8px;text-decoration:none;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:7px 12px;font-weight:600;font-size:14px}
+.role-nav a:hover,.role-nav a:focus-visible{border-color:var(--accent);outline:none}
+.dot{width:10px;height:10px;border-radius:3px;flex:none}
+.roles{display:grid;gap:18px}
+.role{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px 24px;display:grid;gap:14px;border-top:4px solid var(--rc);scroll-margin-top:16px;min-width:0}
+.role-h{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 16px}
+.role-h p{color:var(--muted);font-size:14px}
+.tag{font-size:12px;font-weight:600;color:var(--rc);letter-spacing:.04em;text-transform:uppercase}
+ol.flow{margin:0;padding:0;list-style:none;display:grid;gap:12px;counter-reset:s}
+ol.flow>li{display:grid;grid-template-columns:30px 1fr;gap:12px;counter-increment:s;min-width:0}
+ol.flow>li::before{content:counter(s);display:grid;place-items:center;width:28px;height:28px;border-radius:50%;border:1.5px solid var(--rc);color:var(--rc);font-weight:700;font-size:13px;font-family:var(--f-display)}
+ol.flow>li>div{min-width:0}
+.stage{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin-right:6px}
+.flow b{font-weight:600}
+.path{color:var(--muted);font-size:13.5px}
+.cant{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13.5px;color:var(--muted);border-top:1px dashed var(--line);padding-top:12px}
+.cant strong{color:var(--fg);font-weight:600}
+.r-contract{--rc:var(--r-contract)}.r-acc{--rc:var(--r-acc)}.r-ktt{--rc:var(--r-ktt)}.r-lead{--rc:var(--r-lead)}.r-admin{--rc:var(--r-admin)}.r-view{--rc:var(--r-view)}
+
+/* Nguyên tắc */
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.rule{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px;display:grid;gap:6px;min-width:0}
+.rule h3{font-size:15px}
+.rule p{font-size:14px;color:var(--muted)}
+.note{background:var(--st-pending-bg);border:1px solid var(--st-pending);border-radius:12px;padding:14px 18px;font-size:14px}
+.note b{color:var(--st-pending)}
+.setup{margin:0;padding-left:20px;display:grid;gap:4px;font-size:14.5px}
+/* Dự toán */
+.boq-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 20px;display:grid;gap:10px;align-content:start;min-width:0}
+.card h3{display:flex;align-items:center;gap:10px}
+.card h3 .n{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--accent);color:var(--surface);font-size:13px;flex:none}
+.card ul{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px}
+.card ul li::marker{color:var(--muted)}
+.card .path{font-size:13px}
+.ctl td:first-child{font-weight:600;white-space:nowrap}
+.chip{display:inline-block;font-size:12px;font-weight:600;padding:1px 9px;border-radius:999px;white-space:nowrap}
+.c-warn{color:var(--st-pending);background:var(--st-pending-bg)}.c-block{color:var(--st-bad);background:var(--st-bad-bg)}.c-ok{color:var(--st-ok);background:var(--st-ok-bg)}.c-info{color:var(--st-paid);background:var(--st-paid-bg)}
+.new{font-size:11px;font-weight:700;letter-spacing:.05em;color:var(--surface);background:var(--accent);border-radius:5px;padding:1px 6px;margin-left:6px;vertical-align:2px}
+.box{stroke-width:1.5}
+.b-est{fill:var(--accent-soft);stroke:var(--accent)}.b-ctr{fill:var(--st-ok-bg);stroke:var(--st-ok)}.b-acc{fill:var(--st-wait-bg);stroke:var(--st-wait)}.b-src{fill:var(--surface);stroke:var(--muted);stroke-dasharray:4 3}
+.bx-t{font-family:var(--f-display);font-size:14px;font-weight:600;text-anchor:middle;fill:var(--fg)}
+.bx-s{font-size:11.5px;text-anchor:middle;fill:var(--muted)}
+.rule-warn{font-size:11.5px;font-weight:600;fill:var(--st-pending);text-anchor:middle}
+.rule-block{font-size:11.5px;font-weight:600;fill:var(--st-bad);text-anchor:middle}
+@media (max-width:640px){.role{padding:18px 16px}ol.flow>li{grid-template-columns:26px 1fr;gap:10px}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+html{scroll-behavior:smooth}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Contract Pro · Hướng dẫn vận hành</div>
+    <h1>Quy trình hồ sơ Dự toán – Hợp đồng – Nghiệm thu – Thanh toán</h1>
+    <p class="lead">Dự toán của từng dự án là gốc: hợp đồng chọn hạng mục từ dự toán, nghiệm thu nhập khối lượng từng hạng mục. Ba loại hồ sơ đi cùng một nhịp năm bước và chỉ <b>Kế toán trưởng</b> duyệt. Hồ sơ sau chỉ mở được khi hồ sơ trước đã duyệt: hợp đồng đã duyệt mới lập nghiệm thu, đợt nghiệm thu đã duyệt mới lập đề nghị thanh toán.</p>
+    <ol class="steps5">
+      <li><b>1</b>Tạo hồ sơ</li><li><b>2</b>Trình duyệt</li><li><b>3</b>Duyệt hồ sơ</li><li><b>4</b>Thanh toán</li><li><b>5</b>Kết thúc</li>
+    </ol>
+  </header>
+
+  <section aria-labelledby="h-flow">
+    <div class="sec-head">
+      <h2 id="h-flow">Luồng trạng thái</h2>
+      <p>Mỗi ô là trạng thái hiển thị trên ứng dụng; mũi tên ghi thao tác và tài khoản thực hiện.</p>
+    </div>
+    <figure>
+      <div class="diagram">
+        <svg viewBox="0 0 1100 540" role="img" aria-label="Hợp đồng: Nháp, trình duyệt, Kế toán trưởng duyệt thành Đang thực hiện. Nghiệm thu chỉ lập khi hợp đồng đã duyệt: Nháp, trình duyệt, Kế toán trưởng duyệt thành Đã duyệt. Thanh toán chọn đợt nghiệm thu đã duyệt: Nháp, Lưu và trình duyệt, Kế toán trưởng duyệt thành Chờ chi, in và ký, chi tiền, Kế toán ghi nhận chi thành Đã chi. Trả lại đưa hồ sơ về Nháp; Từ chối kết thúc hồ sơ.">
+          <defs>
+            <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+            <marker id="ah-back" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="t-pend"/></marker>
+            <marker id="ah-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="t-bad"/></marker>
+            <marker id="ah-dep" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--accent)"/></marker>
+          </defs>
+          <!-- dải theo loại hồ sơ -->
+          <rect class="lane" x="0" y="36" width="1100" height="154"/>
+          <rect class="lane" x="0" y="350" width="1100" height="190"/>
+          <text class="lane-t" x="14" y="56">HỢP ĐỒNG</text>
+          <text class="lane-t" x="14" y="212">NGHIỆM THU</text>
+          <text class="lane-t" x="14" y="372">THANH TOÁN</text>
+          <!-- tiêu đề cột -->
+          <text class="col-t" x="170" y="22" text-anchor="middle">1 · TẠO HỒ SƠ</text>
+          <text class="col-t" x="380" y="22" text-anchor="middle">2 · TRÌNH DUYỆT</text>
+          <text class="col-t" x="590" y="22" text-anchor="middle">3 · DUYỆT HỒ SƠ</text>
+          <text class="col-t" x="800" y="22" text-anchor="middle">4 · THANH TOÁN</text>
+          <text class="col-t" x="1010" y="22" text-anchor="middle">5 · KẾT THÚC</text>
+
+          <!-- HỢP ĐỒNG (tâm y=110) -->
+          <rect class="pill p-draft" x="110" y="88" width="120" height="44" rx="22"/><text class="pill-t t-draft" x="170" y="110">Nháp</text>
+          <rect class="pill p-pend" x="320" y="88" width="120" height="44" rx="22"/><text class="pill-t t-pend" x="380" y="110">Chờ duyệt</text>
+          <rect class="pill p-ok" x="520" y="88" width="140" height="44" rx="22"/><text class="pill-t t-ok" x="590" y="110">Đang thực hiện</text>
+          <line class="edge" x1="232" y1="110" x2="318" y2="110" marker-end="url(#ah)"/>
+          <text class="lbl" x="275" y="102">Trình duyệt</text><text class="who" x="275" y="126">QL HĐ</text>
+          <line class="edge" x1="442" y1="110" x2="518" y2="110" marker-end="url(#ah)"/>
+          <text class="lbl" x="480" y="102">Phê duyệt</text><text class="who" x="480" y="126">Kế toán trưởng</text>
+          <path class="edge-back" d="M380,87 C380,58 170,58 170,85" marker-end="url(#ah-back)"/>
+          <text class="lbl-back" x="275" y="62">Trả lại / Từ chối → sửa, trình lại</text>
+
+          <!-- phụ thuộc HĐ → NT -->
+          <polyline class="edge-dep" points="662,110 700,110 700,190 170,190 170,246" marker-end="url(#ah-dep)"/>
+          <text class="lbl-dep" x="712" y="160">Chỉ HĐ đã duyệt</text><text class="lbl-dep" x="712" y="175">mới lập nghiệm thu</text>
+
+          <!-- NGHIỆM THU (tâm y=270) -->
+          <rect class="pill p-draft" x="110" y="248" width="120" height="44" rx="22"/><text class="pill-t t-draft" x="170" y="270">Nháp</text>
+          <rect class="pill p-pend" x="320" y="248" width="120" height="44" rx="22"/><text class="pill-t t-pend" x="380" y="270">Chờ duyệt</text>
+          <rect class="pill p-ok" x="530" y="248" width="120" height="44" rx="22"/><text class="pill-t t-ok" x="590" y="270">Đã duyệt</text>
+          <rect class="pill p-bad" x="545" y="306" width="90" height="30" rx="15"/><text class="pill-t t-bad" x="590" y="321" style="font-size:12px">Từ chối</text>
+          <line class="edge" x1="232" y1="270" x2="318" y2="270" marker-end="url(#ah)"/>
+          <text class="lbl" x="275" y="262">Trình duyệt</text><text class="who" x="275" y="286">QL HĐ</text>
+          <line class="edge" x1="442" y1="270" x2="528" y2="270" marker-end="url(#ah)"/>
+          <text class="lbl" x="485" y="262">Phê duyệt</text><text class="who" x="485" y="286">Kế toán trưởng</text>
+          <path class="edge-bad" d="M420,290 L543,318" marker-end="url(#ah-bad)"/>
+          <text class="lbl-bad" x="452" y="318" text-anchor="middle">Từ chối</text>
+          <path class="edge-back" d="M380,247 C380,218 170,218 170,245" marker-end="url(#ah-back)"/>
+          <text class="lbl-back" x="275" y="222">Trả lại → sửa, trình lại</text>
+
+          <!-- phụ thuộc NT → TT -->
+          <polyline class="edge-dep" points="652,270 700,270 700,350 170,350 170,406" marker-end="url(#ah-dep)"/>
+          <text class="lbl-dep" x="712" y="300">Chọn đợt nghiệm thu</text><text class="lbl-dep" x="712" y="315">đã duyệt</text>
+
+          <!-- THANH TOÁN (tâm y=430) -->
+          <rect class="pill p-draft" x="110" y="408" width="120" height="44" rx="22"/><text class="pill-t t-draft" x="170" y="430">Nháp</text>
+          <rect class="pill p-pend" x="320" y="408" width="120" height="44" rx="22"/><text class="pill-t t-pend" x="380" y="430">Chờ duyệt</text>
+          <rect class="pill p-wait" x="530" y="408" width="120" height="44" rx="22"/><text class="pill-t t-wait" x="590" y="430">Chờ chi</text>
+          <rect class="pill p-act" x="740" y="408" width="120" height="44" rx="22"/><text class="pill-t t-act" x="800" y="430">Chi tiền</text>
+          <rect class="pill p-paid" x="950" y="408" width="120" height="44" rx="22"/><text class="pill-t t-paid" x="1010" y="430">Đã chi</text>
+          <rect class="pill p-bad" x="545" y="466" width="90" height="30" rx="15"/><text class="pill-t t-bad" x="590" y="481" style="font-size:12px">Từ chối</text>
+          <line class="edge" x1="232" y1="430" x2="318" y2="430" marker-end="url(#ah)"/>
+          <text class="lbl" x="275" y="422">Lưu &amp; trình</text><text class="who" x="275" y="446">QL HĐ · Kế toán</text>
+          <line class="edge" x1="442" y1="430" x2="528" y2="430" marker-end="url(#ah)"/>
+          <text class="lbl" x="485" y="422">Phê duyệt</text><text class="who" x="485" y="446">Kế toán trưởng</text>
+          <line class="edge" x1="652" y1="430" x2="738" y2="430" marker-end="url(#ah)"/>
+          <text class="lbl" x="695" y="422">In ĐNTT, ký</text><text class="who" x="695" y="446">Người lập</text>
+          <line class="edge" x1="862" y1="430" x2="948" y2="430" marker-end="url(#ah)"/>
+          <text class="lbl" x="905" y="422">Ghi nhận chi</text><text class="who" x="905" y="446">Kế toán</text>
+          <path class="edge-bad" d="M420,450 L543,478" marker-end="url(#ah-bad)"/>
+          <text class="lbl-bad" x="452" y="478" text-anchor="middle">Từ chối</text>
+          <path class="edge-back" d="M380,407 C380,378 170,378 170,405" marker-end="url(#ah-back)"/>
+          <text class="lbl-back" x="275" y="383">Trả lại → sửa, trình lại</text>
+          <text class="who" x="1010" y="476">Chi một phần: ghi nhận tiếp</text>
+          <text class="who" x="1010" y="490">đến khi đủ hoặc chọn Kết thúc</text>
+        </svg>
+      </div>
+      <figcaption>Mũi tên xanh là điều kiện mở hồ sơ kế tiếp. Nét đứt vàng là <b>Trả lại</b>: hồ sơ về Nháp để sửa và trình lại. Mũi tên đỏ là <b>Từ chối</b>: hồ sơ dừng (riêng hợp đồng bị từ chối quay về Nháp). “Chi tiền” diễn ra ngoài hệ thống (ngân hàng / quỹ). Mọi bước duyệt do <b>Kế toán trưởng</b> thực hiện (Lãnh đạo chỉ theo dõi); email báo duyệt có nút mở thẳng hồ sơ cần duyệt.</figcaption>
+    </figure>
+  </section>
+
+  <section aria-labelledby="h-boq">
+    <div class="sec-head">
+      <h2 id="h-boq">Dự toán – Hạng mục hợp đồng – Nghiệm thu chi tiết <span class="new">MỚI</span></h2>
+      <p>Mỗi dự án có một dự toán chi tiết (nhóm A, B… / I, II… và hạng mục công việc có mã hiệu, đơn vị, khối lượng, đơn giá). Hợp đồng lấy hạng mục từ dự toán; nghiệm thu nhập khối lượng của từng hạng mục, giá trị đợt tự tính.</p>
+    </div>
+    <figure>
+      <div class="diagram">
+        <svg viewBox="0 0 1100 300" role="img" aria-label="File Excel, PDF hoặc ảnh được đọc vào Dự toán của dự án. Hợp đồng chọn hạng mục từ dự toán, ghi khối lượng và đơn giá theo hợp đồng; tổng khối lượng các hợp đồng vượt dự toán thì chỉ cảnh báo. Nghiệm thu nhập khối lượng kỳ này từng hạng mục; lũy kế vượt khối lượng hợp đồng thì bị chặn. Báo cáo dự toán tổng hợp đã ký và đã nghiệm thu theo từng hạng mục.">
+          <defs><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+            <marker id="ah2-dep" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--accent)"/></marker></defs>
+          <!-- nguồn -->
+          <rect class="box b-src" x="20" y="40" width="170" height="96" rx="12"/>
+          <text class="bx-t" x="105" y="70">File dự toán</text>
+          <text class="bx-s" x="105" y="92">Excel (G8, Eta…)</text><text class="bx-s" x="105" y="108">PDF · ảnh chụp / scan</text><text class="bx-s" x="105" y="124">hoặc nhập tay hàng loạt</text>
+          <!-- dự toán -->
+          <rect class="box b-est" x="260" y="30" width="220" height="116" rx="12"/>
+          <text class="bx-t" x="370" y="58">DỰ TOÁN (theo dự án)</text>
+          <text class="bx-s" x="370" y="82">Nhóm A, B… / I, II…</text><text class="bx-s" x="370" y="98">Hạng mục: mã hiệu · ĐVT</text><text class="bx-s" x="370" y="114">KL dự toán × đơn giá</text><text class="bx-s" x="370" y="130">QL HĐ nhập · không cần duyệt</text>
+          <!-- hạng mục HĐ -->
+          <rect class="box b-ctr" x="550" y="30" width="230" height="116" rx="12"/>
+          <text class="bx-t" x="665" y="58">HẠNG MỤC HỢP ĐỒNG</text>
+          <text class="bx-s" x="665" y="82">Chọn hạng mục từ dự toán</text><text class="bx-s" x="665" y="98">KL hợp đồng × đơn giá HĐ</text><text class="bx-s" x="665" y="114">Σ thành tiền ≤ giá trị HĐ</text><text class="bx-s" x="665" y="130">nhập tay hoặc từ file</text>
+          <!-- nghiệm thu -->
+          <rect class="box b-acc" x="850" y="30" width="230" height="116" rx="12"/>
+          <text class="bx-t" x="965" y="58">NGHIỆM THU CHI TIẾT</text>
+          <text class="bx-s" x="965" y="82">KL kỳ này từng hạng mục</text><text class="bx-s" x="965" y="98">Giá trị = Σ KL × đơn giá HĐ</text><text class="bx-s" x="965" y="114">VAT tự tính (sửa được)</text><text class="bx-s" x="965" y="130">KTT xem chi tiết KL khi duyệt</text>
+          <line class="edge" x1="192" y1="88" x2="257" y2="88" marker-end="url(#ah2)"/>
+          <text class="lbl" x="225" y="80">Nhập</text>
+          <line class="edge" x1="482" y1="88" x2="547" y2="88" marker-end="url(#ah2)"/>
+          <text class="lbl" x="515" y="80">Gắn</text>
+          <line class="edge" x1="782" y1="88" x2="847" y2="88" marker-end="url(#ah2)"/>
+          <text class="lbl" x="815" y="80">HĐ duyệt</text>
+          <!-- kiểm soát -->
+          <text class="rule-warn" x="515" y="176">Σ KL các HĐ &gt; KL dự toán</text>
+          <text class="rule-warn" x="515" y="192">→ vẫn lưu, CẢNH BÁO</text>
+          <text class="rule-block" x="815" y="176">Lũy kế NT &gt; KL hợp đồng</text>
+          <text class="rule-block" x="815" y="192">→ CHẶN, cần Phụ lục</text>
+          <!-- báo cáo -->
+          <rect class="box b-est" x="260" y="222" width="820" height="56" rx="12"/>
+          <text class="bx-t" x="670" y="245">BÁO CÁO DỰ TOÁN (menu Dự toán)</text>
+          <text class="bx-s" x="670" y="265">Theo từng hạng mục: dự toán · đã ký HĐ (đầu ra) · đã nghiệm thu · còn lại chưa ký · cảnh báo vượt dự toán · danh sách HĐ · xuất Excel</text>
+          <polyline class="edge-dep" points="665,148 665,219" marker-end="url(#ah2-dep)"/>
+          <polyline class="edge-dep" points="965,148 965,219" marker-end="url(#ah2-dep)"/>
+        </svg>
+      </div>
+      <figcaption>Hợp đồng cũ hoặc hợp đồng trọn gói chưa gắn hạng mục vẫn nghiệm thu bằng <b>tổng giá trị</b> như trước. Báo cáo dự toán chỉ cộng hợp đồng <b>đầu ra</b> (chi phí); hợp đồng đầu vào có hạng mục vẫn nghiệm thu chi tiết bình thường.</figcaption>
+    </figure>
+
+    <div class="boq-steps">
+      <div class="card">
+        <h3><span class="n">1</span>Nhập dự toán</h3>
+        <ul>
+          <li>Menu <b>Dự toán</b> → chọn dự án → <span class="btn-l">Nhập từ Excel</span>. Nhận <b>Excel</b>, <b>PDF</b> hoặc <b>ảnh</b> (chọn nhiều ảnh một lúc cho nhiều trang).</li>
+          <li>Hệ thống tự tìm dòng tiêu đề và cột STT, Mã hiệu, Nội dung, Đơn vị, Khối lượng, Đơn giá, Thành tiền; bỏ dòng diễn giải khối lượng, dòng Cộng / Tổng cộng; cộng đơn giá VL + NC + Máy. Bạn <b>xem trước, chỉnh cột</b> nếu cần, đối chiếu dòng Tổng cộng.</li>
+          <li><b>PDF / ảnh</b> đọc bằng OCR ngay trên máy (không gửi ra ngoài), rồi tới <b>bảng sửa từng ô</b>: dòng <span class="chip c-block">đỏ</span> thiếu đơn vị / khối lượng, <span class="chip c-warn">vàng</span> KL × đơn giá khác thành tiền, <span class="chip c-info">xanh</span> đã tự sửa khối lượng.</li>
+          <li>Chọn <b>Thay thế</b> (giữ hạng mục đã gắn HĐ, cập nhật dòng khớp, xóa dòng không còn) hoặc <b>Bổ sung</b>.</li>
+          <li>Nhập tay: <span class="btn-l">Thêm dòng</span> mở bảng nhiều dòng – <b>Enter</b> xuống dòng, <b>dán (Ctrl+V)</b> nhiều dòng từ Excel. Nút ✎ sửa, + chèn dòng dưới, ✕ xóa (không xóa được hạng mục đã gắn HĐ).</li>
+        </ul>
+        <p class="path">Chỉ Quản lý HĐ (và Quản trị) nhập / sửa dự toán; mọi người xem theo phạm vi dự án.</p>
+      </div>
+      <div class="card">
+        <h3><span class="n">2</span>Gắn hạng mục vào hợp đồng</h3>
+        <ul>
+          <li>Khi <span class="btn-l">Tạo hợp đồng</span> (mục <b>Hạng mục theo dự toán</b>) hoặc tab <b>Hạng mục</b> của hợp đồng → <span class="btn-l">Nhập hạng mục theo dự toán</span>.</li>
+          <li>Gõ mã hiệu / nội dung để tìm, bấm để thêm; bấm tên nhóm để <b>thêm cả nhóm</b>. Ghi <b>khối lượng</b> và <b>đơn giá theo hợp đồng</b> (mặc định = đơn giá dự toán).</li>
+          <li><span class="btn-l">Nhập từ file</span>: Excel / PDF / ảnh bảng khối lượng HĐ, tự khớp với dự toán theo mã hiệu, nội dung, đơn vị; dòng không khớp thành <b>ngoài dự toán</b>.</li>
+          <li>Giá trị trước VAT tự lấy bằng tổng hạng mục. Tổng hạng mục <b>không vượt</b> giá trị HĐ (tăng qua Phụ lục).</li>
+          <li>HĐ đã duyệt: sửa hạng mục phải ghi <b>lý do</b>; không giảm dưới khối lượng đã nghiệm thu, không bỏ / đổi đơn giá hạng mục đã nghiệm thu.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3><span class="n">3</span>Nghiệm thu chi tiết</h3>
+        <ul>
+          <li><span class="btn-l">Nghiệm thu</span> trên hợp đồng có hạng mục → bảng <b>Khối lượng nghiệm thu theo hạng mục</b>: KL HĐ, đã nghiệm thu trước, còn lại, <b>KL kỳ này</b>, lũy kế, thành tiền.</li>
+          <li>Giá trị đợt = Σ KL × đơn giá HĐ (ô giá trị tự tính, chỉ đọc); VAT tự tính theo thuế suất HĐ, sửa được. Nút <span class="btn-l">Điền KL còn lại</span> điền nhanh.</li>
+          <li>Lũy kế (kể cả đợt nháp / chờ duyệt) <b>vượt khối lượng HĐ → bị chặn</b>; cần Phụ lục bổ sung khối lượng rồi sửa hạng mục HĐ.</li>
+          <li>Nút <span class="btn-l">Chi tiết KL</span> trên dòng nghiệm thu; Kế toán trưởng có nút <span class="btn-l">Xem chi tiết khối lượng</span> ngay trong hộp duyệt.</li>
+          <li>Sửa đợt nháp / bị trả lại: sửa khối lượng từng hạng mục, giá trị tính lại, ghi Lịch sử sửa.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="tbl-wrap">
+      <table class="ctl">
+        <thead><tr><th>Kiểm soát</th><th>Khi nào</th><th>Xử lý</th></tr></thead>
+        <tbody>
+          <tr><td>Vượt dự toán</td><td>Tổng khối lượng các HĐ đầu ra của một hạng mục &gt; khối lượng dự toán</td><td><span class="chip c-warn">Cảnh báo</span> vẫn lưu; báo cáo dự toán tô đỏ “Vượt DT +x”; thẻ “Vượt dự toán” đếm số hạng mục</td></tr>
+          <tr><td>Vượt khối lượng HĐ</td><td>Lũy kế nghiệm thu (nháp + chờ duyệt + đã duyệt) &gt; khối lượng hạng mục của HĐ</td><td><span class="chip c-block">Chặn</span> – lập Phụ lục, tăng khối lượng hạng mục HĐ trước</td></tr>
+          <tr><td>Vượt giá trị HĐ</td><td>Tổng thành tiền hạng mục &gt; giá trị HĐ (gốc + phụ lục đã duyệt)</td><td><span class="chip c-block">Chặn</span>; giá trị HĐ / phụ lục giảm cũng không được thấp hơn tổng hạng mục</td></tr>
+          <tr><td>Hạng mục đang dùng</td><td>Hạng mục dự toán đã gắn HĐ; hạng mục HĐ đã có nghiệm thu</td><td><span class="chip c-block">Không xóa</span>; nhập lại dự toán (Thay thế) vẫn giữ các hạng mục này</td></tr>
+          <tr><td>HĐ chưa có hạng mục</td><td>HĐ cũ, HĐ trọn gói</td><td><span class="chip c-ok">Như cũ</span> nghiệm thu nhập tổng giá trị; HĐ có hạng mục không nhập nghiệm thu tổng tiền từ Excel</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-roles">
+    <div class="sec-head">
+      <h2 id="h-roles">Việc của từng tài khoản</h2>
+      <p>Tên nút trong ngoặc vuông đúng như trên ứng dụng. Mỗi người chỉ thấy hồ sơ thuộc pháp nhân / dự án được cấp phạm vi.</p>
+    </div>
+    <nav class="role-nav" aria-label="Chọn tài khoản">
+      <a href="#qlhd"><span class="dot" style="background:var(--r-contract)"></span>Quản lý HĐ</a>
+      <a href="#ketoan"><span class="dot" style="background:var(--r-acc)"></span>Kế toán</a>
+      <a href="#ktt"><span class="dot" style="background:var(--r-ktt)"></span>Kế toán trưởng</a>
+      <a href="#lanhdao"><span class="dot" style="background:var(--r-lead)"></span>Lãnh đạo (theo dõi)</a>
+      <a href="#quantri"><span class="dot" style="background:var(--r-admin)"></span>Quản trị</a>
+      <a href="#chixem"><span class="dot" style="background:var(--r-view)"></span>Ban dự án · Đấu thầu</a>
+    </nav>
+
+    <div class="roles">
+      <article class="role r-contract" id="qlhd">
+        <div class="role-h"><h3>Quản lý hợp đồng</h3><span class="tag">Người lập hồ sơ</span></div>
+        <ol class="flow">
+          <li><div><span class="stage">Dự toán</span><b>Nhập dự toán dự án</b> (một lần, trước khi ký HĐ): menu <b>Dự toán</b> → dự án → <span class="btn-l">Nhập từ Excel</span> (Excel / PDF / ảnh) hoặc <span class="btn-l">Thêm dòng</span>. Xem mục <a href="#h-boq">Dự toán</a> ở trên.</div></li>
+          <li><div><span class="stage">Tạo</span><b>Tạo hợp đồng.</b> Menu Hợp đồng → <span class="btn-l">Tạo hợp đồng</span>, chọn pháp nhân, dự án, đối tác, tỷ lệ tạm ứng / giữ lại, lãi quá hạn; mục <b>Hạng mục theo dự toán</b> chọn hạng mục, khối lượng, đơn giá HĐ (giá trị tự cộng); đính kèm bảo lãnh, tờ trình (PDF) → <span class="btn-l">Lưu hợp đồng</span>. Hợp đồng ở trạng thái <span class="st s-draft">Nháp</span>.</div></li>
+          <li><div><span class="stage">Trình</span><b>Trình duyệt hợp đồng.</b> Mở hợp đồng → <span class="btn-l">Trình duyệt</span>. Kế toán trưởng nhận việc (thông báo và email có link mở thẳng hồ sơ).</div></li>
+          <li><div><span class="stage">Sửa</span><b>Bị trả lại hoặc từ chối:</b> xem ý kiến ở tab <b>Lịch sử duyệt</b> → <span class="btn-l">Sửa hợp đồng</span> → <span class="btn-l">Trình duyệt</span> lại.<div class="path">Đang chờ duyệt thì không sửa được. Đã duyệt thì giá trị, VAT, pháp nhân, dự án, đối tác bị khóa: điều chỉnh qua <span class="btn-l">Phụ lục</span> (Kế toán trưởng duyệt). Sửa hạng mục HĐ đã duyệt phải ghi lý do.</div></div></li>
+          <li><div><span class="stage">Tạo</span><b>Lập nghiệm thu</b> khi hợp đồng đã <span class="st s-ok">Đang thực hiện</span>: trong hợp đồng → <span class="btn-l">Nghiệm thu</span>, nhập kỳ. HĐ có hạng mục: nhập <b>khối lượng kỳ này từng hạng mục</b>, giá trị và VAT tự tính; HĐ chưa có hạng mục: nhập giá trị trước VAT, tiền VAT → <span class="btn-l">Lưu nghiệm thu</span>. Mã tự cấp dạng <code>01-Số HĐ</code>.</div></li>
+          <li><div><span class="stage">Trình</span><b>Trình duyệt nghiệm thu:</b> trang Nghiệm thu, dòng của đợt → <span class="btn-l">Trình duyệt</span>. Kế toán trưởng duyệt.</div></li>
+          <li><div><span class="stage">Tạo</span><b>Lập đề nghị thanh toán:</b> menu Thanh toán → <span class="btn-l">Lập đề nghị thanh toán</span>. Chọn đợt nghiệm thu đã duyệt (hệ thống gợi ý khấu trừ), nhập nội dung, hóa đơn kèm theo, hình thức CK/TM, đơn vị hưởng → <span class="btn-l">Lưu &amp; trình duyệt</span>. Hồ sơ chuyển <span class="st s-pend">Chờ duyệt</span>.<div class="path">Bị trả lại: dòng đề nghị hiện nhãn <b>Bị trả lại</b> kèm lý do → <span class="btn-l">Sửa</span> (giữ số đề nghị) → <span class="btn-l">Lưu &amp; trình lại</span>.</div></div></li>
+          <li><div><span class="stage">Thanh toán</span><b>Khi hồ sơ <span class="st s-wait">Chờ chi</span>:</b> bấm <span class="btn-l">In ĐNTT</span> → in Giấy đề nghị thanh toán, lấy chữ ký Trưởng bộ phận, Kế toán trưởng, Giám đốc / Tổng giám đốc → chuyển Kế toán.</div></li>
+        </ol>
+        <div class="cant"><strong>Làm thêm:</strong> dự toán, hạng mục HĐ, phụ lục, tờ trình, bảo lãnh, lịch tiến độ, tạm ứng, nghĩa vụ bảo hành, đề nghị giải tỏa tiền giữ lại. <strong>Không làm:</strong> duyệt bất kỳ hồ sơ nào, ghi nhận chi.</div>
+      </article>
+
+      <article class="role r-acc" id="ketoan">
+        <div class="role-h"><h3>Kế toán</h3><span class="tag">Người chi và ghi nhận</span></div>
+        <ol class="flow">
+          <li><div><span class="stage">Tạo</span><b>Lập đề nghị thanh toán</b> (như Quản lý HĐ) → <span class="btn-l">Lưu &amp; trình duyệt</span>. Hồ sơ không gắn nghiệm thu (VD tạm ứng) có mã <code>TT01-Số HĐ</code>.</div></li>
+          <li><div><span class="stage">Theo dõi</span><b>Lọc hồ sơ cần chi:</b> menu Thanh toán → nút lọc <span class="st s-wait">Chờ chi</span>. Đây là các đề nghị đã được Kế toán trưởng duyệt.</div></li>
+          <li><div><span class="stage">Thanh toán</span><b>Nhận Giấy đề nghị đã ký</b> (<span class="btn-l">In ĐNTT</span> nếu cần in lại) và <b>chi tiền</b> qua ngân hàng hoặc quỹ.</div></li>
+          <li><div><span class="stage">Ghi nhận</span><b>Ghi nhận chi:</b> dòng hồ sơ → <span class="btn-l">Ghi nhận chi</span>, nhập <b>số tiền chi thực tế</b> (có thể khác đề nghị), ngày chi, số UNC, chứng từ kế toán. Chọn <b>Kết thúc hồ sơ</b> → <span class="st s-paid">Đã chi</span>, hoặc <b>Còn chi tiếp đợt sau</b> → <span class="st s-wait">Chi một phần</span>.<div class="path">Chi vượt số đề nghị bắt buộc ghi lý do. Ngày chi không được sau hôm nay.</div></div></li>
+          <li><div><span class="stage">Danh mục</span><b>Giữ thông tin chuyển khoản đúng:</b> Danh mục → Nhà cung cấp: số tài khoản, ngân hàng, chi nhánh (chỉ Kế toán sửa được); Cài đặt → Tài khoản ngân hàng của pháp nhân.</div></li>
+        </ol>
+        <div class="cant"><strong>Không làm:</strong> tạo / sửa hợp đồng, lập nghiệm thu, duyệt hồ sơ.</div>
+      </article>
+
+      <article class="role r-ktt" id="ktt">
+        <div class="role-h"><h3>Kế toán trưởng</h3><span class="tag">Người duyệt duy nhất</span></div>
+        <ol class="flow">
+          <li><div><span class="stage">Nhận việc</span><b>Mở hộp duyệt:</b> menu <b>Chờ tôi duyệt</b> (số đỏ là số hồ sơ đang chờ), chuông thông báo, hoặc bấm <span class="btn-l">Mở hồ sơ để duyệt</span> trong email.</div></li>
+          <li><div><span class="stage">Duyệt</span><b>Duyệt hợp đồng:</b> chọn hồ sơ → xem giá trị, đối tác, tỷ lệ, tờ trình kèm theo; bấm link hợp đồng để xem hạng mục → <span class="btn-l">✓ Phê duyệt</span>, <span class="btn-l">↩ Trả lại</span> hoặc <span class="btn-l">✕ Từ chối</span> (hai nút sau bắt buộc ghi ý kiến).</div></li>
+          <li><div><span class="stage">Duyệt</span><b>Duyệt nghiệm thu:</b> bấm <span class="btn-l">Xem chi tiết khối lượng</span> để kiểm tra khối lượng kỳ này, lũy kế, đơn giá từng hạng mục → phê duyệt. Đợt đã duyệt mới được lập đề nghị thanh toán.</div></li>
+          <li><div><span class="stage">Duyệt</span><b>Duyệt đề nghị thanh toán:</b> bấm <span class="btn-l">Xem Giấy đề nghị thanh toán</span> để kiểm tra hóa đơn, khấu trừ, đơn vị hưởng → phê duyệt. Hồ sơ chuyển <span class="st s-wait">Chờ chi</span>.</div></li>
+          <li><div><span class="stage">Ký</span><b>Ký bản in</b> ở ô Kế toán trưởng. Bản in ghi sẵn “Đã duyệt trên hệ thống: tên – ngày”.</div></li>
+        </ol>
+        <div class="cant"><strong>Duyệt cả:</strong> phụ lục hợp đồng, giải tỏa tiền giữ lại bảo hành. <strong>Lưu ý:</strong> không duyệt được hồ sơ do chính mình lập. <strong>Không làm:</strong> lập / sửa hồ sơ, ghi nhận chi.</div>
+      </article>
+
+      <article class="role r-lead" id="lanhdao">
+        <div class="role-h"><h3>Lãnh đạo</h3><span class="tag">Theo dõi · không duyệt</span></div>
+        <ol class="flow">
+          <li><div><span class="stage">Theo dõi</span><b>Tổng quan:</b> giá trị hợp đồng đầu ra / đầu vào (gồm VAT), nghiệm thu, đã chi, còn phải trả, khoản quá hạn, bảo lãnh / bảo hành sắp hết hạn.</div></li>
+          <li><div><span class="stage">Theo dõi</span><b>Dự toán:</b> giá trị dự toán, đã ký HĐ, đã nghiệm thu theo dự án và từng hạng mục; các hạng mục <b>vượt dự toán</b>.</div></li>
+          <li><div><span class="stage">Theo dõi</span><b>Tiến trình hồ sơ</b> (Kanban), BC Công nợ, Báo cáo dòng tiền.</div></li>
+        </ol>
+        <div class="cant"><strong>Không làm:</strong> duyệt hồ sơ (từ bản v1.15 chỉ Kế toán trưởng duyệt), lập / sửa hồ sơ, ghi nhận chi.</div>
+      </article>
+
+      <article class="role r-admin" id="quantri">
+        <div class="role-h"><h3>Quản trị</h3><span class="tag">Cấu hình hệ thống</span></div>
+        <ol class="flow">
+          <li><div><span class="stage">Thiết lập</span><b>Người dùng &amp; phân quyền:</b> tạo tài khoản, gán vai trò và phạm vi pháp nhân / dự án. Mỗi pháp nhân / dự án cần ít nhất một <b>Kế toán trưởng</b> đúng phạm vi. Sau khi đổi người duyệt, bấm <span class="btn-l">Đồng bộ luồng duyệt</span> để chuyển hồ sơ đang chờ sang người duyệt hiện hành.</div></li>
+          <li><div><span class="stage">Thiết lập</span><b>Danh mục → Pháp nhân ký:</b> khai báo Giám đốc / Tổng giám đốc, Kế toán trưởng, Trưởng bộ phận để in lên Giấy đề nghị thanh toán.</div></li>
+          <li><div><span class="stage">Thiết lập</span><b>Cài đặt → Thông báo:</b> bật email cho người duyệt khi đến lượt, email nhắc việc hằng ngày.</div></li>
+          <li><div><span class="stage">Hỗ trợ</span>Làm được việc của Quản lý HĐ và Kế toán; sửa hợp đồng đã duyệt để đính chính sai sót. <span class="btn-l">Làm mới bộ nhớ đệm</span> (Người dùng &amp; phân quyền) sau khi sửa trực tiếp trên Google Sheet. Nâng cấp phiên bản có bảng mới: chạy <code>setupDatabase()</code> một lần trong Apps Script.</div></li>
+        </ol>
+        <div class="cant"><strong>Lưu ý:</strong> Quản trị cũng không được duyệt hồ sơ do chính mình lập hoặc trình.</div>
+      </article>
+
+      <article class="role r-view" id="chixem">
+        <div class="role-h"><h3>Ban dự án · Đấu thầu – mua sắm</h3><span class="tag">Chỉ xem</span></div>
+        <ol class="flow">
+          <li><div><span class="stage">Theo dõi</span><b>Nghiệm thu:</b> menu Nghiệm thu, lọc <span class="st s-pend">Chờ duyệt</span> / <span class="st s-ok">Đã duyệt</span>, tìm theo mã hoặc số hợp đồng.</div></li>
+          <li><div><span class="stage">Theo dõi</span><b>Thanh toán:</b> menu Thanh toán, lọc <span class="st s-wait">Chờ chi</span> / <span class="st s-paid">Đã chi</span>; xem Giấy đề nghị qua <span class="btn-l">In ĐNTT</span>.</div></li>
+          <li><div><span class="stage">Theo dõi</span><b>Công nợ:</b> Báo cáo dòng tiền (giá trị HĐ, nghiệm thu, đã chi, công nợ còn lại theo dự án).</div></li>
+          <li><div><span class="stage">Theo dõi</span><b>Dự toán:</b> báo cáo dự toán từng dự án, khối lượng đã ký / đã nghiệm thu từng hạng mục, <span class="btn-l">Xuất Excel</span>; tab <b>Hạng mục</b> và <span class="btn-l">Chi tiết KL</span> của từng hợp đồng.</div></li>
+        </ol>
+        <div class="cant"><strong>Không làm:</strong> tạo, sửa, trình hay duyệt bất kỳ hồ sơ nào.</div>
+      </article>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-status">
+    <div class="sec-head">
+      <h2 id="h-status">Trạng thái và người làm tiếp</h2>
+      <p>Dùng bảng này khi nhìn một hồ sơ và cần biết đang chờ ai.</p>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Hồ sơ</th><th>Trạng thái</th><th>Ý nghĩa</th><th>Người làm tiếp</th></tr></thead>
+        <tbody>
+          <tr><td class="grp" rowspan="3">Hợp đồng</td><td><span class="st s-draft">Nháp</span></td><td>Vừa tạo, bị trả lại hoặc bị từ chối</td><td>Quản lý HĐ sửa và trình duyệt</td></tr>
+          <tr><td><span class="st s-pend">Chờ duyệt</span></td><td>Đã trình, khóa sửa (cả hạng mục)</td><td>Kế toán trưởng</td></tr>
+          <tr><td><span class="st s-ok">Đang thực hiện</span></td><td>Đã duyệt; giá trị khóa (sửa qua Phụ lục)</td><td>Quản lý HĐ lập nghiệm thu</td></tr>
+          <tr><td class="grp" rowspan="4">Nghiệm thu</td><td><span class="st s-draft">Nháp</span></td><td>Vừa lập hoặc bị trả lại</td><td>Quản lý HĐ trình duyệt</td></tr>
+          <tr><td><span class="st s-pend">Chờ duyệt</span></td><td>Đã trình; khối lượng vẫn được tính vào lũy kế</td><td>Kế toán trưởng</td></tr>
+          <tr><td><span class="st s-ok">Đã duyệt</span></td><td>Tính vào giá trị và khối lượng đã nghiệm thu (báo cáo dự toán)</td><td>Quản lý HĐ / Kế toán lập đề nghị thanh toán</td></tr>
+          <tr><td><span class="st s-bad">Từ chối</span></td><td>Dừng, không dùng tiếp</td><td>Lập đợt nghiệm thu mới nếu cần</td></tr>
+          <tr><td class="grp" rowspan="6">Thanh toán</td><td><span class="st s-draft">Nháp</span></td><td>Bị trả lại</td><td>Người lập sửa và trình lại</td></tr>
+          <tr><td><span class="st s-pend">Chờ duyệt</span></td><td>Đã trình</td><td>Kế toán trưởng</td></tr>
+          <tr><td><span class="st s-wait">Chờ chi</span></td><td>Đã duyệt, tính vào “còn phải trả” và cảnh báo hạn</td><td>Người lập in ĐNTT ký; Kế toán chi và ghi nhận</td></tr>
+          <tr><td><span class="st s-wait">Chi một phần</span></td><td>Đã chi một phần</td><td>Kế toán ghi nhận lần chi tiếp</td></tr>
+          <tr><td><span class="st s-paid">Đã chi</span></td><td>Kết thúc hồ sơ</td><td>—</td></tr>
+          <tr><td><span class="st s-bad">Từ chối</span></td><td>Dừng, không chi</td><td>Lập đề nghị mới nếu cần</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-rules">
+    <div class="sec-head"><h2 id="h-rules">Nguyên tắc chung</h2></div>
+    <div class="rules">
+      <div class="rule"><h3>Không tự duyệt</h3><p>Người lập và người trình hồ sơ không bao giờ được giao duyệt hồ sơ đó, kể cả Quản trị.</p></div>
+      <div class="rule"><h3>Đúng phạm vi</h3><p>Người duyệt phải có phạm vi pháp nhân / dự án của hồ sơ. Thiếu người đúng vai trò và phạm vi thì hồ sơ không trình được.</p></div>
+      <div class="rule"><h3>Trả lại, từ chối có lý do</h3><p>Hai nút này bắt buộc ghi ý kiến; người lập xem ở tab Lịch sử duyệt của hợp đồng.</p></div>
+      <div class="rule"><h3>Mã tự động</h3><p>Nghiệm thu <code>01-Số HĐ</code>, <code>02-Số HĐ</code>… Đề nghị thanh toán trùng mã đợt nghiệm thu (lần hai thêm <code>-2</code>); không gắn nghiệm thu thì <code>TT01-Số HĐ</code>.</p></div>
+      <div class="rule"><h3>Không vượt giá trị</h3><p>Lũy kế nghiệm thu (kể cả đợt đang nháp, chờ duyệt) không vượt giá trị hợp đồng. Tăng giá trị bằng Phụ lục đã duyệt.</p></div>
+      <div class="rule"><h3>Không vượt khối lượng HĐ</h3><p>HĐ có hạng mục: lũy kế khối lượng nghiệm thu từng hạng mục không vượt khối lượng hợp đồng – hệ thống chặn.</p></div>
+      <div class="rule"><h3>Vượt dự toán: cảnh báo</h3><p>Tổng khối lượng các hợp đồng vượt dự toán vẫn lưu được, nhưng báo cáo dự toán đánh dấu đỏ để Kế toán trưởng xem khi duyệt.</p></div>
+      <div class="rule"><h3>Sửa phải có lý do</h3><p>Sửa hợp đồng, nghiệm thu, hạng mục HĐ đã duyệt hoặc đề nghị bị trả lại đều ghi lý do; xem ở tab Lịch sử sửa (trước / sau / người sửa).</p></div>
+      <div class="rule"><h3>Chi theo thực tế</h3><p>Số tiền chi thực tế có thể khác đề nghị; dashboard và báo cáo dòng tiền dùng số thực chi.</p></div>
+    </div>
+    <p class="note"><b>Kết thúc hợp đồng:</b> hiện mỗi hồ sơ thanh toán kết thúc ở trạng thái Đã chi. Ứng dụng chưa có thao tác chuyển hợp đồng sang Hoàn thành / Đã đóng, nên hợp đồng giữ trạng thái Đang thực hiện sau khi thanh toán hết.</p>
+  </section>
+
+  <section aria-labelledby="h-setup">
+    <div class="sec-head"><h2 id="h-setup">Trước khi vận hành</h2></div>
+    <ol class="setup">
+      <li>Quản trị tạo đủ tài khoản: ít nhất một Kế toán trưởng cho mỗi pháp nhân, cùng Quản lý HĐ và Kế toán.</li>
+      <li>Quản trị chạy <code>setupDatabase()</code> trong Apps Script sau mỗi lần nâng cấp có bảng mới (VD bảng Dự toán <code>PROJECT_ESTIMATE</code>).</li>
+      <li>Quản lý HĐ nhập dự toán cho các dự án đang triển khai trước khi ký hợp đồng mới; hợp đồng cũ có thể bổ sung hạng mục ở tab Hạng mục.</li>
+      <li>Khai báo người ký trong Danh mục → Pháp nhân ký.</li>
+      <li>Kế toán khai báo tài khoản ngân hàng, chi nhánh của nhà cung cấp và tài khoản chi của pháp nhân.</li>
+      <li>Hợp đồng đang ở trạng thái Nháp: Quản lý HĐ bấm Trình duyệt để được duyệt trước khi lập nghiệm thu.</li>
+    </ol>
+  </section>
+</div>
+
+</body></html>

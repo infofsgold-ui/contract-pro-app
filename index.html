@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-build="dfbf900d75" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="vi" data-build="80e504a587" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Contract Pro</title>
 <meta name="theme-color" content="#efeee7">
@@ -810,6 +810,8 @@ input.f.ro{background:var(--surface-3);color:var(--text-2)}
 .est-grid input.money{width:100%}.est-grid .qty-in{width:100%}
 .est-grid tr.grp input[data-k=item_name]{font-weight:600}
 .boq-tbl tr.chk-row td{background:var(--warn-soft)}.boq-tbl tr.fix-row td{background:var(--info-soft)}
+.guide-frame{overflow:hidden;padding:0}.guide-frame iframe{display:block;width:100%;height:calc(100vh - 210px);min-height:520px;border:0;border-radius:inherit;background:var(--surface)}
+@media(max-width:760px){.guide-frame iframe{height:calc(100vh - 260px)}}
 </style>
 </head>
 <body>
@@ -844,7 +846,7 @@ input.f.ro{background:var(--surface-3);color:var(--text-2)}
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts"></div>
 <script>
-window.CMP_BUILD = "dfbf900d75";
+window.CMP_BUILD = "80e504a587";
 window.CMP_API_URL = "https://script.google.com/macros/s/AKfycbzIXM_b0CbZELvNOamNOFe6tr680EO6qqebVB4QXlrVix1IrsRdfrxKp_sfOFSerFnB0g/exec";
 window.google = { script: { get run() {
   let ok = function () {}, fail = function () {};
@@ -1320,7 +1322,7 @@ function go(page, param) {
   const c = S.page === 'contract' && L.contract(param);
   qs('#crumbs').innerHTML = S.page === 'contract'
     ? `<a onclick="go('contracts')">Hợp đồng</a> / <b>${esc(c ? c.contract_code : '…')}</b>`
-    : page === 'catalog' ? `Hệ thống / <a onclick="go('catalog')">Danh mục</a> / <b>${esc((CATS[param] || CATS.DM_COMPANY).title)}</b>`
+    : page === 'catalog' ? `Hệ thống / <a onclick="go('catalog')">Danh mục</a> / <b>${esc(param === 'GUIDE' ? 'Hướng dẫn quy trình' : (CATS[param] || CATS.DM_COMPANY).title)}</b>`
     : page === 'reports' ? `Báo cáo / <b>${(REPORT_TABS.find(t => t[0] === param) || REPORT_TABS[0])[1]}</b>`
     : page === 'settings' ? `Hệ thống / Cài đặt / <b>${esc((settingTabs().find(t => t[0] === param) || settingTabs()[0] || ['', ''])[1])}</b>`
     : `<b>${TITLES[page] || ''}</b>`;
@@ -2040,13 +2042,28 @@ const CATS = {
     ]
   }
 };
+// Mục con "Hướng dẫn quy trình" trong Danh mục: trang hướng dẫn (docs/quy-trinh-ho-so.html) dựng cùng giao diện trên GitHub Pages.
+const GUIDE_PAGE = 'quy-trinh-ho-so.html', GUIDE_ABS = 'https://infofsgold-ui.github.io/contract-pro-app/' + GUIDE_PAGE;
+const catNavItems = () => Object.keys(CATS).map(k => [k, CATS[k].title, CATS[k].icon]).concat([['GUIDE', 'Hướng dẫn quy trình', 'doc']]);
+function guideUrl(hash) {
+  const base = /github\.io$/.test(location.hostname) ? GUIDE_PAGE : GUIDE_ABS;
+  return base + '?theme=' + (document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark') + (hash ? '#' + hash : '');
+}
+function guidePage() {
+  qs('#content').innerHTML = `
+  ${subNav(catNavItems(), 'GUIDE', 'catalog')}
+  <div class="page-head"><div><h1>Hướng dẫn quy trình</h1><p>Quy trình hồ sơ Dự toán – Hợp đồng – Nghiệm thu – Thanh toán: luồng trạng thái, việc của từng tài khoản, kiểm soát khối lượng.</p></div>
+    <div class="actions"><a class="btn ghost" href="${esc(guideUrl())}" target="_blank" rel="noopener">${icon('upr')} Mở trang riêng</a></div></div>
+  <div class="card guide-frame"><iframe src="${esc(guideUrl())}" title="Hướng dẫn quy trình hồ sơ" loading="lazy"></iframe></div>`;
+}
 PAGES.catalog = function (table) {
+  if (table === 'GUIDE') { S.param = 'GUIDE'; return guidePage(); }
   table = CATS[table] ? table : 'DM_COMPANY'; S.param = table;
   const cfg = CATS[table], meta = (S.boot.catalog || {})[table] || {statuses: ['ACTIVE','INACTIVE']};
   const canEdit = !!meta.canEdit;
   const ui = (S.ui.catalog = S.ui.catalog || {})[table] || (S.ui.catalog[table] = {q: '', status: ''});
   qs('#content').innerHTML = `
-  ${subNav(Object.keys(CATS).map(k => [k, CATS[k].title, CATS[k].icon]), table, 'catalog')}
+  ${subNav(catNavItems(), table, 'catalog')}
   <div class="page-head"><div><h1>${esc(cfg.title)}</h1><p>${esc(cfg.desc)}</p></div>
     <div class="actions">${table === 'DM_SUPPLIER' ? importBtn('SUPPLIER') : ''}${canEdit ? `<button class="btn" onclick="editCatalog('${table}')">${icon('plus')} Thêm ${esc(cfg.title.toLowerCase())}</button>` : '<span class="pill neu">Chỉ xem</span>'}</div></div>
   <div class="card">
@@ -3723,6 +3740,7 @@ qs('#themeBtn').onclick = () => {
   const t = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
   document.documentElement.setAttribute('data-theme', t); try { localStorage.setItem('cmp-theme', t); } catch (e) {}
   setThemeIcon();
+  if (S.page === 'catalog' && S.param === 'GUIDE') guidePage(); // trang hướng dẫn đổi giao diện theo app
 };
 qs('#menuBtn').onclick = () => qs('#sidebar').classList.toggle('open');
 // Nút Làm mới (thanh trên – web & mobile): tải lại số liệu mới nhất từ máy chủ và vẽ lại trang đang xem;
