@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-build="fc2b0bf9db" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="vi" data-build="dfbf900d75" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Contract Pro</title>
 <meta name="theme-color" content="#efeee7">
@@ -809,6 +809,7 @@ input.f.ro{background:var(--surface-3);color:var(--text-2)}
 .est-grid .boq-tbl{max-height:58vh}.est-grid td{padding:4px 6px}.est-grid input.f,.est-grid select.f{height:34px;padding:4px 8px;width:100%;min-width:0}
 .est-grid input.money{width:100%}.est-grid .qty-in{width:100%}
 .est-grid tr.grp input[data-k=item_name]{font-weight:600}
+.boq-tbl tr.chk-row td{background:var(--warn-soft)}.boq-tbl tr.fix-row td{background:var(--info-soft)}
 </style>
 </head>
 <body>
@@ -843,7 +844,7 @@ input.f.ro{background:var(--surface-3);color:var(--text-2)}
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts"></div>
 <script>
-window.CMP_BUILD = "fc2b0bf9db";
+window.CMP_BUILD = "dfbf900d75";
 window.CMP_API_URL = "https://script.google.com/macros/s/AKfycbzIXM_b0CbZELvNOamNOFe6tr680EO6qqebVB4QXlrVix1IrsRdfrxKp_sfOFSerFnB0g/exec";
 window.google = { script: { get run() {
   let ok = function () {}, fail = function () {};
@@ -4438,7 +4439,7 @@ const GRID_COLS = ['item_no', 'item_code', 'item_name', 'unit', 'qty', 'unit_pri
 // ---- Bảng nhập nhiều dòng dùng chung (Thêm dòng hàng loạt + duyệt kết quả Claude đọc từ PDF / ảnh) ----
 function egRowHtml(r) {
   r = r || {};
-  return `<tr class="${r.is_group ? 'grp' : ''}${r.flag ? ' bad-row' : ''}">
+  return `<tr class="${r.is_group ? 'grp' : ''}${r.flag ? ' bad-row' : ''}${r.cls ? ' ' + r.cls : ''}"${r.note ? ` title="${esc(r.note)}"` : ''}>
     <td><select class="f" data-k="is_group" title="Loại dòng"><option value="0">Hạng mục</option><option value="1" ${r.is_group ? 'selected' : ''}>Nhóm</option></select></td>
     <td><input class="f" data-k="item_no" value="${esc(r.item_no || '')}"></td>
     <td><input class="f" data-k="item_code" value="${esc(r.item_code || '')}"></td>
@@ -4497,7 +4498,7 @@ function egBind(body, onChange) {
     });
     onChange(); toast('Đã dán ' + lines.length + ' dòng.');
   };
-  body.addEventListener('input', e => { if (e.target.matches('[data-money]')) formatMoneyEl(e.target); onChange(); });
+  body.addEventListener('input', e => { if (e.target.matches('[data-money]')) formatMoneyEl(e.target); const tr = e.target.closest('tr'); if (tr) tr.classList.remove('chk-row'); onChange(); });
   body.addEventListener('change', e => { if (e.target.dataset.k === 'is_group') { egSetType(e.target.closest('tr'), e.target.value === '1'); onChange(); } });
   body.addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (!b) return; b.closest('tr').remove(); if (!body.children.length) egAdd(body, {}); onChange(); });
   body.addEventListener('keydown', e => { if (e.key !== 'Enter' || !e.target.dataset.k || e.target.tagName === 'SELECT') return; e.preventDefault();
@@ -4532,74 +4533,218 @@ function estimateGrid(after) {
   });
 }
 
-/* ---------- Đọc PDF / ảnh bằng Claude (qua máy chủ Apps Script) ---------- */
-const PDFLIB_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js';
-let PDFLIB_LOADING = null;
-function loadPdfLib() {
-  if (window.PDFLib) return Promise.resolve(window.PDFLib);
-  if (!PDFLIB_LOADING) PDFLIB_LOADING = new Promise((resolve, reject) => { const s = document.createElement('script'); s.src = PDFLIB_URL;
-    s.onload = () => resolve(window.PDFLib); s.onerror = () => { PDFLIB_LOADING = null; reject(new Error('Không tải được thư viện đọc PDF. Kiểm tra kết nối mạng.')); }; document.head.appendChild(s); });
-  return PDFLIB_LOADING;
+/* ---------- Đọc PDF / ảnh bằng OCR ngay trên trình duyệt (không gửi tài liệu ra ngoài) ----------
+   - PDF có sẵn lớp chữ (xuất từ G8, Eta, Excel…): lấy chữ kèm vị trí bằng pdf.js – chính xác, không cần nhận dạng.
+   - PDF scan / ảnh chụp: nhận dạng chữ tiếng Việt bằng Tesseract.js.
+   Chữ được gom thành dòng, tách cột theo khe trống dọc, dựng thành bảng như một sheet Excel
+   → dùng lại toàn bộ cách đọc file Excel (tìm tiêu đề, ghép cột, bỏ dòng diễn giải / tổng cộng). */
+const PDFJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+const PDFJS_WORKER = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+const TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+const SCRIPT_LOADING = {};
+function loadScript(url, globalName) {
+  if (window[globalName]) return Promise.resolve(window[globalName]);
+  if (!SCRIPT_LOADING[url]) SCRIPT_LOADING[url] = new Promise((resolve, reject) => { const s = document.createElement('script'); s.src = url;
+    s.onload = () => resolve(window[globalName]); s.onerror = () => { delete SCRIPT_LOADING[url]; reject(new Error('Không tải được thư viện đọc tài liệu. Kiểm tra kết nối mạng.')); };
+    document.head.appendChild(s); });
+  return SCRIPT_LOADING[url];
 }
-function bytesToB64(u8) { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
+async function loadPdfJs() { const L = await loadScript(PDFJS_URL, 'pdfjsLib'); L.GlobalWorkerOptions.workerSrc = PDFJS_WORKER; return L; }
 const isPdfFile = f => /\.pdf$/i.test(f.name) || f.type === 'application/pdf';
-const isImgFile = f => /^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|heif)$/i.test(f.name);
+const isImgFile = f => /^image\//.test(f.type) || /\.(jpe?g|png|webp|bmp|gif)$/i.test(f.name);
 const isXlsFile = f => /\.(xlsx|xls|xlsm|xlsb|csv)$/i.test(f.name);
-// Ảnh: thu nhỏ cạnh dài ≤ 2000 px, JPEG – đủ rõ để đọc bảng, nhẹ khi gửi.
-function imageToPart(file) {
+
+let OCR_WORKER = null;
+async function ocrWorker(onStatus) {
+  if (OCR_WORKER) return OCR_WORKER;
+  const T = await loadScript(TESS_URL, 'Tesseract');
+  onStatus && onStatus('Đang tải bộ nhận dạng chữ tiếng Việt (lần đầu ~10–20 giây)…');
+  OCR_WORKER = await T.createWorker('vie');
+  await OCR_WORKER.setParameters({preserve_interword_spaces: '1'});
+  return OCR_WORKER;
+}
+// Làm sạch ảnh trước khi nhận dạng: chuyển đen trắng (ngưỡng Otsu) và xoá đường kẻ bảng ngang / dọc
+// (đường kẻ làm Tesseract đọc sai cả dòng). Đường kẻ = dải điểm đen liền dài hơn nhiều so với nét chữ.
+function cleanForOcr(src) {
+  const W = src.width, H = src.height, ctx = src.getContext('2d'), img = ctx.getImageData(0, 0, W, H), d = img.data;
+  const g = new Uint8Array(W * H), hist = new Uint32Array(256);
+  for (let i = 0, p = 0; i < d.length; i += 4, p++) { const v = (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000 | 0; g[p] = v; hist[v]++; }
+  let sum = 0; for (let t = 0; t < 256; t++) sum += t * hist[t];
+  let sB = 0, wB = 0, best = 0, th = 160; const tot = W * H;
+  for (let t = 0; t < 256; t++) { wB += hist[t]; if (!wB) continue; const wF = tot - wB; if (!wF) break; sB += t * hist[t];
+    const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) * (mB - mF); if (v > best) { best = v; th = t; } }
+  const ink = new Uint8Array(W * H); for (let p = 0; p < g.length; p++) ink[p] = g[p] < th ? 1 : 0;
+  const kill = new Uint8Array(W * H), hMin = Math.max(60, W * 0.025), vMin = Math.max(60, H * 0.035);
+  for (let y = 0; y < H; y++) { let x = 0; while (x < W) { if (!ink[y * W + x]) { x++; continue; } let e = x; while (e < W && ink[y * W + e]) e++;
+    if (e - x >= hMin) for (let k = x; k < e; k++) { kill[y * W + k] = 1; if (y > 0) kill[(y - 1) * W + k] = 1; if (y < H - 1) kill[(y + 1) * W + k] = 1; } x = e; } }
+  for (let x = 0; x < W; x++) { let y = 0; while (y < H) { if (!ink[y * W + x]) { y++; continue; } let e = y; while (e < H && ink[e * W + x]) e++;
+    if (e - y >= vMin) for (let k = y; k < e; k++) { kill[k * W + x] = 1; if (x > 0) kill[k * W + x - 1] = 1; if (x < W - 1) kill[k * W + x + 1] = 1; } y = e; } }
+  for (let p = 0, i = 0; p < g.length; p++, i += 4) { const v = ink[p] && !kill[p] ? 0 : 255; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; }
+  const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').putImageData(img, 0, 0); return c;
+}
+// Ảnh / trang scan → các từ kèm khung {t, x0, y0, x1, y1}.
+async function ocrCanvasWords(canvas, onStatus) {
+  const w = await ocrWorker(onStatus);
+  const {data} = await w.recognize(cleanForOcr(canvas));
+  let words = data.words;
+  if (!words || !words.length) { words = []; (data.blocks || []).forEach(b => (b.paragraphs || []).forEach(p => (p.lines || []).forEach(l => (l.words || []).forEach(x => words.push(x))))); }
+  return words.filter(x => x.text && x.text.trim() && x.confidence > 20).map(x => ({t: x.text.trim(), x0: x.bbox.x0, y0: x.bbox.y0, x1: x.bbox.x1, y1: x.bbox.y1}));
+}
+function imageFileToCanvas(file) {
   return new Promise((resolve, reject) => {
     const img = new Image(), url = URL.createObjectURL(file);
-    img.onload = () => { const k = Math.min(1, 2000 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    img.onload = () => { const k = Math.max(1, Math.min(2.5, 2400 / Math.max(img.width, img.height))) , c = document.createElement('canvas');
       c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
-      resolve({name: file.name, mime: 'image/jpeg', label: file.name, data: c.toDataURL('image/jpeg', 0.85).split(',')[1]}); };
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); resolve(c); };
     img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Không mở được ảnh ' + file.name + ' (dùng JPG / PNG).')); };
     img.src = url;
   });
 }
-// PDF: tách mỗi 2 trang thành một phần để Claude đọc song song (nhanh, không quá thời gian chờ).
-async function pdfToParts(file, perPart) {
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const L = await loadPdfLib();
-  const src = await L.PDFDocument.load(bytes, {ignoreEncryption: true});
-  const n = src.getPageCount(), out = [];
-  if (n <= perPart) return [{name: file.name, mime: 'application/pdf', label: file.name + (n > 1 ? ' – trang 1–' + n : ''), data: bytesToB64(bytes)}];
-  for (let a = 0; a < n; a += perPart) {
-    const doc = await L.PDFDocument.create(), idx = []; for (let p = a; p < Math.min(n, a + perPart); p++) idx.push(p);
-    (await doc.copyPages(src, idx)).forEach(pg => doc.addPage(pg));
-    out.push({name: file.name, mime: 'application/pdf', label: file.name + ' – trang ' + (a + 1) + (idx.length > 1 ? '–' + (a + idx.length) : ''), data: bytesToB64(await doc.save())});
+// Một trang PDF → từ kèm vị trí: dùng lớp chữ sẵn có; trang không có chữ (scan) thì vẽ ra ảnh và OCR.
+async function pdfPageWords(page, onStatus) {
+  const vp = page.getViewport({scale: 1}), tc = await page.getTextContent();
+  const items = tc.items.filter(it => it.str && it.str.trim());
+  if (items.reduce((s, it) => s + it.str.trim().length, 0) >= 40) {
+    return {scan: false, width: vp.width, words: items.map(it => { const h = Math.hypot(it.transform[2], it.transform[3]) || it.height || 8, x = it.transform[4], yb = vp.height - it.transform[5];
+      return {t: it.str.replace(/\s+/g, ' ').trim(), x0: x, x1: x + (it.width || it.str.length * h * 0.5), y0: yb - h, y1: yb}; })};
   }
-  return out;
+  const k = Math.min(3.5, 2400 / vp.width), v2 = page.getViewport({scale: k}), c = document.createElement('canvas');
+  c.width = Math.round(v2.width); c.height = Math.round(v2.height);
+  await page.render({canvasContext: c.getContext('2d'), viewport: v2}).promise;
+  return {scan: true, width: c.width, words: await ocrCanvasWords(c, onStatus)};
 }
-// Đọc các file PDF / ảnh → dòng bảng (cùng dạng với kết quả đọc Excel). ctx: {purpose, project_id, contract_id}.
-async function aiReadFiles(files, ctx, onStatus) {
-  const parts = [];
-  for (const f of files) {
-    onStatus && onStatus('Đang chuẩn bị ' + f.name + '…');
-    if (isPdfFile(f)) parts.push(...await pdfToParts(f, 2));
-    else if (isImgFile(f)) parts.push(await imageToPart(f));
-    else throw new Error('File ' + f.name + ': chỉ đọc được PDF, JPG, PNG (Excel dùng cách nhập Excel).');
+// Từ → dòng → ô (tách ở khe lớn) → cột (khe trống dọc chung của các dòng).
+function wordsToTable(words, width) {
+  if (!words.length) return {rows: [], cols: []};
+  const hs = words.map(w => w.y1 - w.y0).sort((a, b) => a - b), mh = hs[Math.floor(hs.length / 2)] || 10;
+  const sorted = words.slice().sort((a, b) => (a.y0 + a.y1) - (b.y0 + b.y1));
+  const lines = [];
+  sorted.forEach(w => { const yc = (w.y0 + w.y1) / 2, L = lines[lines.length - 1];
+    if (L && Math.abs(yc - L.yc) < mh * 0.55) { L.ws.push(w); L.yc = (L.yc * (L.ws.length - 1) + yc) / L.ws.length; } else lines.push({yc, ws: [w]}); });
+  lines.forEach(L => L.ws.sort((a, b) => a.x0 - b.x0));
+  // Khe dọc giữa các cột: vị trí x mà gần như không từ nào (ở mọi dòng) phủ. Ngưỡng ≥ 2 dòng để một tiêu đề / tên bảng
+  // nằm vắt ngang (VD "Đơn giá" trên 3 cột VL / NC / Máy) không làm mất khe. Khe phải rộng hơn khoảng cách giữa hai từ.
+  const W = Math.ceil(Math.max(width || 0, ...words.map(w => w.x1))) + 2, cov = new Uint16Array(W);
+  words.forEach(w => { for (let x = Math.max(0, Math.floor(w.x0)); x < Math.min(W, Math.ceil(w.x1)); x++) cov[x]++; });
+  const th = Math.max(2, Math.round(lines.length * 0.04)), minGap = mh * 0.6, cols = [];
+  let s0 = -1, lastEnd = -1e9;
+  for (let x = 0; x <= W; x++) { const on = x < W && cov[x] >= th;
+    if (on && s0 < 0) { if (cols.length && x - lastEnd < minGap) { s0 = cols.pop().x0; } else s0 = x; }
+    if (!on && s0 >= 0) { cols.push({x0: s0, x1: x}); lastEnd = x; s0 = -1; } }
+  if (!cols.length) cols.push({x0: 0, x1: W});
+  const colOf = c => { let best = 0, bo = -1e9; cols.forEach((k, i) => { const o = Math.min(c.x1, k.x1) - Math.max(c.x0, k.x0); const d = o > 0 ? o : -Math.min(Math.abs(c.x0 - k.x1), Math.abs(c.x1 - k.x0)); if (d > bo) { bo = d; best = i; } }); return best; };
+  const isHead = L => /\b(stt|khoi luong|don gia|thanh tien|don vi|noi dung|ma hieu)\b/.test(foldHead(L.ws.map(c => c.t).join(' ')));
+  const rows = lines.map(L => { const r = cols.map(() => ''), head = isHead(L);
+    L.ws.forEach(c => {
+      const span = cols.map((k, i) => Math.min(c.x1, k.x1) - Math.max(c.x0, k.x0) > Math.min(k.x1 - k.x0, c.x1 - c.x0) * 0.3 ? i : -1).filter(i => i >= 0);
+      // Tiêu đề gộp ô: chép sang mọi cột nó phủ.
+      if (head && span.length > 1 && !/\d/.test(c.t)) span.forEach(i => { r[i] = r[i] ? r[i] + ' ' + c.t : c.t; });
+      else { const i = colOf(c); r[i] = r[i] ? r[i] + ' ' + c.t : c.t; }
+    });
+    return r; });
+  // Tiêu đề bảng bị tách thành hai dòng sát nhau (ảnh nghiêng / ô tiêu đề cao) → gộp làm một.
+  for (let i = rows.length - 2; i >= 0; i--) {
+    if (isHead(lines[i]) && isHead(lines[i + 1]) && lines[i + 1].yc - lines[i].yc < mh * 3) {
+      rows[i] = rows[i].map((v, k) => [v, rows[i + 1][k]].filter(Boolean).join(' ')); rows.splice(i + 1, 1); lines.splice(i + 1, 1);
+    }
   }
-  onStatus && onStatus(`Claude đang đọc ${parts.length} phần (${parts.length > 1 ? 'chạy song song, ' : ''}thường 20–90 giây)…`);
-  const r = await callApi('aiReadTable', Object.assign({parts}, ctx));
-  const rows = [], errors = [], warnings = []; let total = null;
-  r.parts.forEach(p => {
-    if (p.error) errors.push(p.label + ': ' + p.error);
-    if (p.warning) warnings.push(p.label + ': ' + p.warning);
-    if (p.total != null) total = p.total;
-    p.rows.forEach(x => rows.push(x.type === 'group'
-      ? {type: 'group', level: Math.min(3, Math.max(1, N(x.level) || 2)), item_no: x.stt, item_code: x.code, item_name: x.name, amount: x.amount}
-      : {type: 'item', item_no: x.stt, item_code: x.code, item_name: x.name, unit: x.unit, qty: x.qty == null ? '' : x.qty,
-          unit_price: x.price != null ? x.price : (x.amount != null && N(x.qty) ? Math.round(x.amount / x.qty) : ''), amount: x.amount}));
+  // Cột "yếu" (rất ít dòng có chữ – thường do đuôi tên dài vắt sang khe) → gộp vào cột bên trái.
+  for (let j = cols.length - 1; j > 0; j--) {
+    const n = rows.filter(r => r[j]).length;
+    if (n < Math.max(2, rows.length * 0.08)) { rows.forEach(r => { if (r[j]) r[j - 1] = r[j - 1] ? r[j - 1] + ' ' + r[j] : r[j]; r.splice(j, 1); }); cols[j - 1].x1 = cols[j].x1; cols.splice(j, 1); }
+  }
+  // Tên công việc dài xuống nhiều dòng, các ô khác căn giữa theo chiều dọc → các dòng chỉ có chữ ở cột nội dung
+  // được ghép vào dòng hạng mục gần nhất (phía trên: nối sau; phía dưới: nối trước). Dòng nhóm (VIẾT HOA, "Hạng mục…") giữ nguyên.
+  const filled = r => r.filter(Boolean).length;
+  const lens = cols.map((_, i) => rows.reduce((a, r) => a + (r[i] || '').length, 0)), tcol = lens.indexOf(Math.max(...lens));
+  const allCaps = t => /[a-zà-ỹđ]/i.test(t) && t === t.toUpperCase();
+  const isFrag = r => { const t = r[tcol] || ''; return filled(r) === 1 && !!t && !allCaps(t)
+    && !/^(hang muc|phan|cong trinh|goi thau|tong|cong)\b/.test(foldHead(t)) && !/^[-+•]/.test(t); };
+  const anchor = r => filled(r) >= 3;
+  const keep = rows.map(() => true), pre = rows.map(() => []), post = rows.map(() => []);
+  rows.forEach((r, i) => {
+    if (!isFrag(r)) return;
+    let best = -1, bd = mh * 2.6;
+    for (let j = i - 1; j >= 0 && lines[i].yc - lines[j].yc <= bd; j--) if (anchor(rows[j])) { bd = lines[i].yc - lines[j].yc; best = j; break; }
+    for (let j = i + 1; j < rows.length && lines[j].yc - lines[i].yc < bd; j++) if (anchor(rows[j])) { best = j; break; }
+    if (best < 0) return;
+    keep[i] = false; (best > i ? pre[best] : post[best]).push(r[tcol]);
   });
-  return {rows, errors, warnings, fileTotal: total, usage: r.usage, parts: parts.length};
+  const outRows = [];
+  rows.forEach((r, i) => { if (!keep[i]) return; if (pre[i].length || post[i].length) r[tcol] = pre[i].concat(r[tcol] ? [r[tcol]] : [], post[i]).join(' '); outRows.push(r); });
+  return {rows: outRows, cols: cols.map(k => (k.x0 + k.x1) / 2 / W)};
 }
-const aiCostText = u => u ? `${nf0.format(u.input_tokens + u.output_tokens)} token · ≈ ${String(u.cost_usd).replace('.', ',')} USD` : '';
+// Ghép nhiều trang vào một bảng: cột của từng trang khớp với trang có nhiều cột nhất (theo vị trí tương đối).
+function mergePages(pages) {
+  const ref = pages.reduce((a, p) => p.cols.length > a.cols.length ? p : a, pages[0]);
+  const out = [];
+  pages.forEach(p => {
+    const map = p.cols.map(cx => { let b = 0, bd = 9; ref.cols.forEach((rx, i) => { const d = Math.abs(rx - cx); if (d < bd) { bd = d; b = i; } }); return b; });
+    p.rows.forEach(r => { const o = ref.cols.map(() => ''); r.forEach((v, i) => { if (v) o[map[i]] = o[map[i]] ? o[map[i]] + ' ' + v : v; }); out.push(o); });
+  });
+  // Dòng chữ bị xuống dòng (chỉ một ô, bắt đầu bằng chữ thường) → nối vào dòng trên.
+  const res = [];
+  out.forEach(r => { const filled = r.map((v, i) => v ? i : -1).filter(i => i >= 0), prev = res[res.length - 1];
+    if (prev && filled.length === 1 && filled[0] > 0 && /^[a-zàáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ(,]/.test(r[filled[0]]) && prev.filter(Boolean).length >= 2)
+      prev[filled[0]] = (prev[filled[0]] ? prev[filled[0]] + ' ' : '') + r[filled[0]];
+    else res.push(r); });
+  return res;
+}
+// Các file PDF / ảnh → workbook một sheet "OCR" để đi tiếp như file Excel.
+async function ocrFilesToWorkbook(files, onStatus) {
+  const X = await loadXlsx(), pages = [];
+  let scans = 0, texts = 0, total = 0;
+  for (const f of files) {
+    if (isPdfFile(f)) {
+      onStatus && onStatus('Đang mở ' + f.name + '…');
+      const L = await loadPdfJs(), pdf = await L.getDocument({data: new Uint8Array(await f.arrayBuffer())}).promise;
+      if (pdf.numPages > 60) throw new Error(f.name + ' có ' + pdf.numPages + ' trang – mỗi lần đọc tối đa 60 trang, hãy tách file.');
+      for (let i = 1; i <= pdf.numPages; i++) {
+        onStatus && onStatus(`Đang đọc ${f.name} – trang ${i}/${pdf.numPages}…`);
+        const pg = await pdfPageWords(await pdf.getPage(i), onStatus); pg.scan ? scans++ : texts++; total++;
+        pages.push(wordsToTable(pg.words, pg.width));
+      }
+    } else if (isImgFile(f)) {
+      onStatus && onStatus('Đang nhận dạng chữ ' + f.name + '…');
+      const c = await imageFileToCanvas(f); pages.push(wordsToTable(await ocrCanvasWords(c, onStatus), c.width)); scans++; total++;
+    } else throw new Error('File ' + f.name + ': chỉ đọc được Excel, PDF, JPG, PNG.');
+  }
+  const rows = mergePages(pages.filter(p => p.rows.length));
+  if (!rows.length) throw new Error('Không nhận ra chữ nào trong tài liệu (ảnh mờ / nghiêng?).');
+  const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(rows), 'OCR');
+  return {X, wb, pages: total, scans, texts};
+}
+// Kiểm tra chéo dòng OCR: KL × Đơn giá so với Thành tiền đọc được. Mất dấu thập phân (15,2 → 152) hoặc không đọc được
+// khối lượng → tự tính lại từ Thành tiền ÷ Đơn giá; lệch mà không tự sửa được → đánh dấu cần kiểm tra.
+const OCR_UNITS = ['m3', 'm2', 'm', 'md', 'km', 'kg', 'tấn', 'tạ', 'cái', 'bộ', 'chiếc', 'cây', 'tấm', 'lít', 'công', 'ca', 'hộp', 'viên', 'thanh', 'điểm', 'vị trí', 'lần', 'gói', 'tháng', 'ngày', 'm3/ca', '100m3', '100m2', '100m', 'HT', 'TB', 'lô'];
+function ocrCheckRow(r) {
+  if (r.type !== 'item') return r;
+  // Chuẩn hoá lỗi ký tự hay gặp: đơn vị ("tắn" → "tấn"), mã hiệu thiếu dấu chấm ("AE22213" → "AE.22213").
+  const u = OCR_UNITS.find(x => foldTxt(x) === foldTxt(r.unit).replace(/\s+/g, ' ').trim());
+  const code = /^[A-Z]{2}\d{5}$/.test(r.item_code || '') ? r.item_code.slice(0, 2) + '.' + r.item_code.slice(2) : r.item_code;
+  if ((u && u !== r.unit) || code !== r.item_code) r = Object.assign({}, r, {unit: u || r.unit, item_code: code});
+  const q = r.rq, p = r.rp, a = r.ra; if (!(p > 0) || !(a > 0)) return r;
+  const q2 = Math.round(a / p * 10000) / 10000, nice = Math.abs(a / p * 100 - Math.round(a / p * 100)) < 0.02;
+  const dig = x => String(x).replace(/\D/g, '').replace(/^0+|0+$/g, '');
+  if (q == null || isNaN(q)) return nice ? Object.assign({}, r, {qty: q2, cls: 'fix-row', note: 'Khối lượng tính từ Thành tiền ÷ Đơn giá = ' + nfq.format(q2)})
+    : Object.assign({}, r, {cls: 'chk-row', note: 'Không đọc được khối lượng'});
+  if (Math.abs(q * p - a) <= Math.max(1000, a * 0.002)) return r;
+  if (nice && dig(q2) === dig(q)) return Object.assign({}, r, {qty: q2, cls: 'fix-row', note: 'Đã sửa dấu thập phân khối lượng: ' + nfq.format(q) + ' → ' + nfq.format(q2)});
+  return Object.assign({}, r, {cls: 'chk-row', note: 'KL × Đơn giá = ' + nf0.format(Math.round(q * p)) + ' khác Thành tiền đọc được ' + nf0.format(a) + ' – kiểm tra lại số'});
+}
+// Dòng đã đọc (cùng dạng estimateParse) từ workbook bất kỳ: chọn sheet có nhiều hạng mục nhất, ghép cột tự động.
+function bestSheetRows(X, wb) {
+  let best = null;
+  wb.SheetNames.forEach(n => { const ws = wb.Sheets[n]; if (!ws || !ws['!ref']) return; const inf = estimateSheetInfo(X, ws); if (inf.hi < 0) return;
+    const m = estimateAutoMap(inf, inf.hi), r = estimateParse(inf, m.map, m.dataStart).rows, k = r.filter(x => x.type === 'item').length;
+    if (!best || k > best.k) best = {k, rows: r, sheet: n}; });
+  return best;
+}
 
 /* ---------- Đọc file Excel dự toán (G8, Eta, Delta… hoặc file tự lập) ---------- */
 const EST_COLS = [
   ['stt', 'STT', h => /^(stt|tt|so tt|so thu tu|thu tu)$/.test(h)],
-  ['code', 'Mã hiệu', h => /^ma( hieu| so| cong tac| dinh muc| dm| don gia| dg| hieu dinh muc| hieu don gia| hieu cong tac| hieu dm| hieu dg)?$/.test(h) || /^ma hieu/.test(h)],
+  ['code', 'Mã hiệu', h => /^ma( hieu| so| cong tac| dinh muc| dm| don gia| dg| hieu dinh muc| hieu don gia| hieu cong tac| hieu dm| hieu dg)?$/.test(h) || /^ma ?hieu/.test(h)],
   ['name', 'Nội dung công việc', h => /(noi dung|ten cong viec|ten cong tac|hang muc|dien giai|cong viec|ten vat tu|ten hang muc|mo ta|danh muc)/.test(h)],
   ['unit', 'Đơn vị', h => /^(don vi|dvt|don vi tinh|dv|d vi|don vi do)$/.test(h)],
   ['qty', 'Khối lượng', h => /(khoi luong|^kl$|so luong|^sl$)/.test(h)],
@@ -4650,7 +4795,16 @@ function estimateAutoMap(info, hi) {
       else map[f[0]] = [cols[0]];
     } else map[f[0]] = [f[0] === 'name' ? (cols.find(c => /noi dung|ten cong/.test(ft[c])) ?? cols[0]) : cols[0]];
   });
-  return {map, labels, dataStart: hi + 1 + (subRow ? 1 : 0)};
+  const dataStart = hi + 1 + (subRow ? 1 : 0);
+  // Tiêu đề không đọc được (OCR): nhận cột theo dữ liệu – Mã hiệu dạng AF.11213 / AB.11312; STT là cột đầu chứa số / chữ cái ngắn.
+  const used = new Set(Object.values(map).flat()), sample = info.txt.slice(dataStart, dataStart + 80);
+  const ratio = (c, re) => { let n = 0, k = 0; sample.forEach(r => { const v = String((r || [])[c] ?? '').trim(); if (!v) return; n++; if (re.test(v)) k++; }); return n >= 2 ? k / n : 0; };
+  if (!map.code) { let best = -1, bv = 0.4; for (let c = 0; c < info.width; c++) if (!used.has(c)) { const v = ratio(c, /^[A-ZĐ]{1,3}\.?\s?\d{3,}/i); if (v > bv) { bv = v; best = c; } }
+    if (best >= 0) { map.code = [best]; used.add(best); } }
+  const nameCol = map.name ? map.name[0] : Infinity;
+  if (!map.stt) for (let c = 0; c < Math.min(nameCol, info.width); c++) { if (used.has(c)) continue;
+    if (ratio(c, /^([0-9]{1,3}([.,][0-9]{1,2})*|[A-Z]|[IVXLC]{1,5})\.?$/i) > 0.6) { map.stt = [c]; used.add(c); } break; }
+  return {map, labels, dataStart};
 }
 // Phân loại từng dòng: nhóm / hạng mục / bỏ qua (diễn giải khối lượng, dòng cộng, dòng đánh số cột).
 function estimateParse(info, map, dataStart) {
@@ -4665,6 +4819,7 @@ function estimateParse(info, map, dataStart) {
     const qty = V(r, 'qty'), price = V(r, 'price'), amount = V(r, 'amount'), fn = foldHead(name);
     const base = {_line: line, item_no: stt, item_code: code, item_name: name, unit};
     if (row.filter(v => /^\(?\d{1,2}\)?$/.test(String(v).trim())).length >= 4 && /^\(?\d{1,2}\)?$/.test(name)) { out.push(Object.assign(base, {type: 'skip', why: 'Dòng đánh số cột'})); continue; }
+    if (/^(don vi|dvt|don vi tinh|dv)$/.test(foldHead(unit)) || /^noi dung( cong viec)?$/.test(fn)) { out.push(Object.assign(base, {type: 'skip', why: 'Dòng tiêu đề (lặp lại)'})); continue; }
     if (!name) { if (qty != null || amount != null) out.push(Object.assign(base, {type: 'skip', why: 'Không có nội dung'})); continue; }
     // Dòng cộng / tổng (không nhầm với "Công tác…", "Công trình…": chữ "cong" phải đứng một mình hoặc đi với hạng mục / phần / nhóm…).
     const isTotal = /^(tong cong|tong gia tri|tong so|gia tri du toan|chi phi truc tiep|thue gtgt|thue vat)\b/.test(fn) || /^(cong|tong|vat|thue)$/.test(fn)
@@ -4677,7 +4832,7 @@ function estimateParse(info, map, dataStart) {
       const p = price != null ? price : (amount != null && q ? amount / q : 0);
       const a = amount != null ? amount : Math.round(q * p);
       if (q < 0 || p < 0 || a < 0) { out.push(Object.assign(base, {type: 'skip', why: 'Số âm'})); continue; }
-      out.push(Object.assign(base, {type: 'item', qty: Math.round(q * 10000) / 10000, unit_price: Math.round(p * 100) / 100, amount: Math.round(a)})); continue;
+      out.push(Object.assign(base, {type: 'item', qty: Math.round(q * 10000) / 10000, unit_price: Math.round(p * 100) / 100, amount: Math.round(a), rq: qty, rp: price, ra: amount})); continue;
     }
     if (qty != null) { out.push(Object.assign(base, {type: 'skip', why: 'Diễn giải khối lượng'})); continue; }
     const fs = foldHead(stt);
@@ -4719,7 +4874,6 @@ function importEstimateExcel() {
   const d = S.curEstimate; if (!d) return;
   const st = {file: null, wb: null, X: null, sheet: '', info: null, map: {}, labels: [], hi: -1, dataStart: 0, parsed: null,
     mode: d.items.length ? 'replace' : 'append'};
-  const aiOn = !!(S.boot.access || {}).ai;
   qs('#modalRoot').innerHTML = `<div class="overlay" id="ov"><div class="modal wide" role="dialog" aria-label="Nhập dự toán từ file">
     <div class="modal-head"><h3>Nhập dự toán từ Excel / PDF / ảnh – ${esc(d.project.project_code)}</h3><button type="button" class="icon-btn" id="mx" aria-label="Đóng">${icon('x')}</button></div>
     <div class="modal-body" id="impBody"></div><div class="modal-foot" id="impFoot"></div></div></div>`;
@@ -4733,7 +4887,7 @@ function importEstimateExcel() {
         <div class="imp-help">
           <p>Dùng được file xuất từ <b>phần mềm dự toán (G8, Eta, Delta…)</b> hoặc file tự lập. Hệ thống tự tìm dòng tiêu đề và cột <b>STT, Mã hiệu, Nội dung công việc, Đơn vị, Khối lượng, Đơn giá, Thành tiền</b>; bạn xem trước và chỉnh cột nếu cần.</p>
           <p class="muted">Dòng diễn giải khối lượng, dòng Cộng / Tổng cộng được bỏ qua. Đơn giá tách VL / NC / Máy được cộng lại.</p>
-          <p>${aiOn ? '<b>PDF, ảnh chụp / scan</b>: Claude AI đọc bảng và điền sẵn; bạn <b>kiểm tra, sửa từng ô</b> trước khi nhập.' : '<span class="muted">Đọc PDF / ảnh bằng Claude AI: Quản trị cần khai báo khóa ANTHROPIC_API_KEY (Script properties).</span>'}</p>
+          <p><b>PDF, ảnh chụp / scan</b>: đọc bằng OCR ngay trên máy (không gửi tài liệu ra ngoài). PDF xuất từ phần mềm đọc chính xác nhất; ảnh nên chụp thẳng, rõ nét. Sau khi đọc bạn <b>kiểm tra, sửa từng ô</b> trước khi nhập.</p>
           ${d.items.length ? `<p>Dự án đang có <b>${nf0.format(d.summary.items)}</b> hạng mục dự toán.</p>` : ''}
           <button type="button" class="btn sm ghost" id="impTpl">${icon('download')} Tải file mẫu</button>
         </div></div>${msg ? `<div class="imp-msg bad">${icon('alert')}<span>${esc(msg)}</span></div>` : ''}`;
@@ -4746,49 +4900,50 @@ function importEstimateExcel() {
     drop.addEventListener('dragleave', () => drop.classList.remove('over'));
     drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); const f = Array.from(e.dataTransfer.files); if (f.length) pick(f); });
   };
-  // Excel → đọc tại trình duyệt (ghép cột); PDF / ảnh → Claude đọc, rồi duyệt / sửa trong bảng.
+  // Excel → đọc thẳng; PDF / ảnh → OCR thành bảng rồi đi tiếp như Excel (ghép cột), sau đó sửa từng ô.
   const pick = files => {
     const xls = files.filter(isXlsFile);
-    if (xls.length) { if (files.length > 1) toast('Excel: chỉ đọc file đầu tiên ' + xls[0].name + '.'); return load(xls[0]); }
-    if (!aiOn) return pickStep('Đọc PDF / ảnh cần khóa Claude API – Quản trị thêm ANTHROPIC_API_KEY trong Script properties của Apps Script.');
-    aiLoad(files);
+    if (xls.length) { if (files.length > 1) toast('Excel: chỉ đọc file đầu tiên ' + xls[0].name + '.'); st.ocr = null; return load(xls[0]); }
+    ocrLoad(files);
   };
-  const aiLoad = async files => {
+  const ocrLoad = async files => {
     body.innerHTML = `<div class="loading"><div class="spinner"></div><span id="aiSt">Đang chuẩn bị…</span></div>`; foot.innerHTML = '';
     try {
-      if (files.reduce((a, f) => a + f.size, 0) > 40 * 1048576) throw new Error('Tổng dung lượng lớn hơn 40 MB. Hãy chia nhỏ file.');
-      const r = await aiReadFiles(files, {purpose: 'estimate', project_id: d.project.project_id}, t => { const el = qs('#aiSt'); if (el) el.textContent = t; });
-      if (!r.rows.length) throw new Error(r.errors.length ? r.errors.join(' · ') : 'Claude không tìm thấy bảng dự toán trong file.');
-      st.file = {name: files.map(f => f.name).join(', ')}; st.ai = r; st.aiRows = r.rows.map(x => Object.assign({is_group: x.type === 'group'}, x));
-      aiStep();
+      if (files.reduce((a, f) => a + f.size, 0) > 60 * 1048576) throw new Error('Tổng dung lượng lớn hơn 60 MB. Hãy chia nhỏ file.');
+      const r = await ocrFilesToWorkbook(files, t => { const el = qs('#aiSt'); if (el) el.textContent = t; });
+      Object.assign(st, {X: r.X, wb: r.wb, file: {name: files.map(f => f.name).join(', ')}, ocr: r});
+      useSheet(r.wb.SheetNames[0]);
     } catch (e) { pickStep(e.message); }
   };
-  const aiStep = () => {
-    const r = st.ai, items = st.aiRows.filter(x => !x.is_group);
+  // Bước sửa từng ô (sau OCR): dòng đã ghép cột → bảng nhập sửa được.
+  const reviewStep = () => {
+    if (!st.reviewRows) st.reviewRows = st.parsed.rows.filter(r => r.type !== 'skip').map(ocrCheckRow).map(r => r.type === 'group'
+      ? {is_group: true, level: r.level, item_no: r.item_no, item_code: r.item_code, item_name: r.item_name}
+      : {item_no: r.item_no, item_code: r.item_code, item_name: r.item_name, unit: r.unit, qty: r.qty, unit_price: r.unit_price, cls: r.cls, note: r.note});
+    const nFix = st.reviewRows.filter(r => r.cls === 'fix-row').length, nChk = st.reviewRows.filter(r => r.cls === 'chk-row').length;
+    const ocr = st.ocr;
     body.innerHTML = `
       <div class="imp-sum">
-        <div><span class="muted small">Claude đã đọc ${r.parts} phần · ${esc(aiCostText(r.usage))}</span><b>${esc(st.file.name)}</b></div>
-        <div class="ok"><b>${nf0.format(items.length)}</b><span>hạng mục · ${nf0.format(st.aiRows.length - items.length)} nhóm</span></div>
+        <div><span class="muted small">OCR ${ocr.pages} trang${ocr.texts ? ' · ' + ocr.texts + ' trang có sẵn chữ' : ''}${ocr.scans ? ' · ' + ocr.scans + ' trang / ảnh scan' : ''}</span><b>${esc(st.file.name)}</b></div>
+        <div class="ok"><b id="rvN"></b><span>hạng mục</span></div>
         <div><b id="aiTot"></b><span id="aiCmp">tổng thành tiền</span></div></div>
-      ${r.errors.length ? `<div class="imp-msg bad">${icon('alert')}<span>${esc(r.errors.join(' · '))}</span></div>` : ''}
-      ${r.warnings.length ? `<div class="imp-msg">${icon('alert')}<span>${esc(r.warnings.join(' · '))}</span></div>` : ''}
-      <div class="imp-msg">${icon('alert')}<span>Kết quả do AI đọc – <b>kiểm tra lại</b> mã hiệu, khối lượng, đơn giá (sửa thẳng trong bảng; dòng tô đỏ thiếu đơn vị / khối lượng). Dán thêm dòng từ Excel được.</span></div>
+      <div class="imp-msg">${icon('alert')}<span>Kết quả OCR – <b>kiểm tra lại</b> mã hiệu, khối lượng, đơn giá${ocr.scans ? ' (ảnh scan dễ đọc nhầm số)' : ''}. Sửa thẳng trong bảng; dòng <b style="color:var(--bad)">đỏ</b> thiếu đơn vị / khối lượng${nChk ? `, <b>${nChk}</b> dòng <b style="color:var(--warn)">vàng</b> có KL × Đơn giá khác Thành tiền (rê chuột để xem)` : ''}${nFix ? `, <b>${nFix}</b> dòng <b style="color:var(--info)">xanh</b> đã tự sửa khối lượng theo Thành tiền ÷ Đơn giá` : ''}. Có thể dán thêm dòng từ Excel.</span></div>
       <div class="est-mode">
         <label class="chk"><input type="radio" name="emode" value="replace" ${st.mode === 'replace' ? 'checked' : ''}> <span><b>Thay thế dự toán hiện có</b><small>Hạng mục đã gắn hợp đồng được giữ; dòng khớp được cập nhật; dòng không còn bị xóa</small></span></label>
         <label class="chk"><input type="radio" name="emode" value="append" ${st.mode === 'append' ? 'checked' : ''}> <span><b>Bổ sung vào cuối dự toán</b><small>Giữ nguyên dự toán hiện có, thêm các dòng này</small></span></label>
       </div>
       <div class="est-grid" style="margin-top:12px"><div class="table-wrap boq-tbl"><table>${EG_HEAD}<tbody id="aiBody"></tbody></table></div></div>`;
     const tb = qs('#aiBody');
-    st.aiRows.forEach(x => { const tr = egAdd(tb, x); if (x.is_group) tr.dataset.level = x.level || 2; });
-    const paint = () => { const s = egPaint(tb), ft = r.fileTotal; qs('#aiTot').textContent = moneyShort(s.total);
-      qs('#aiCmp').innerHTML = 'tổng thành tiền' + (ft != null ? (Math.abs(ft - s.total) <= Math.max(1000, ft * 1e-6) ? ' · <span class="good">khớp dòng Tổng cộng</span>' : ` · <span class="bad">lệch Tổng cộng ${esc(money(ft - s.total))}</span>`) : ''); };
+    st.reviewRows.forEach(x => { const tr = egAdd(tb, x); if (x.is_group) tr.dataset.level = x.level || 2; });
+    const paint = () => { const s2 = egPaint(tb), ft = st.parsed.fileTotal; qs('#rvN').textContent = nf0.format(s2.n); qs('#aiTot').textContent = moneyShort(s2.total);
+      qs('#aiCmp').innerHTML = 'tổng thành tiền' + (ft != null ? (Math.abs(ft - s2.total) <= Math.max(1000, ft * 1e-6) ? ' · <span class="good">khớp dòng Tổng cộng</span>' : ` · <span class="bad">lệch Tổng cộng ${esc(money(ft - s2.total))}</span>`) : ''); };
     egBind(tb, paint); paint();
     qsa('[name=emode]', body).forEach(x => x.onchange = () => { st.mode = x.value; });
-    foot.innerHTML = `<button type="button" class="btn ghost" id="impBack">Chọn file khác</button><button type="button" class="btn" id="impNext">Tiếp tục</button>`;
-    qs('#impBack').onclick = () => { st.ai = null; pickStep(); };
+    foot.innerHTML = `<button type="button" class="btn ghost" id="impBack">Quay lại ghép cột</button><button type="button" class="btn" id="impNext">Tiếp tục</button>`;
+    qs('#impBack').onclick = () => { st.reviewRows = null; mapStep(); };
     qs('#impNext').onclick = () => {
       try { st.aiItems = egCollect(tb); } catch (e) { return toast(e.message, true); }
-      st.aiRows = qsa('tr', tb).map(tr => Object.assign(egReadRow(tr), {level: N(tr.dataset.level)})).filter(x => x.item_name)
+      st.reviewRows = qsa('tr', tb).map(tr => Object.assign(egReadRow(tr), {level: N(tr.dataset.level)})).filter(x => x.item_name)
         .map(x => Object.assign(x, {qty: x.qty === '' ? '' : parseQty(x.qty), unit_price: parseMoney(x.unit_price)}));
       planStep();
     };
@@ -4849,17 +5004,18 @@ function importEstimateExcel() {
         rows.slice(0, 400).map(r => `<tr class="${r.type === 'group' ? 'grp' : r.type === 'skip' ? 'skip' : ''}"><td class="num">${r._line}</td><td>${typePill(r)}</td><td>${esc(r.item_no)}</td><td>${esc(r.item_code)}</td><td>${esc(r.item_name)}</td><td>${esc(r.unit)}</td>
           <td class="num">${r.type === 'item' ? Q(r.qty) : ''}</td><td class="num">${r.type === 'item' ? nf0.format(r.unit_price) : ''}</td><td class="num">${r.type === 'item' ? nf0.format(r.amount) : r.amount != null ? `<span class="muted">${nf0.format(r.amount)}</span>` : ''}</td></tr>`).join('')}</tbody></table></div>
       ${rows.length > 400 ? `<p class="muted small">Xem trước 400 / ${nf0.format(rows.length)} dòng.</p>` : ''}`;
-    foot.innerHTML = `<button type="button" class="btn ghost" id="impBack">Chọn file khác</button><button type="button" class="btn" id="impNext" ${it.length ? '' : 'disabled'}>Tiếp tục</button>`;
-    qs('#impBack').onclick = () => pickStep();
+    foot.innerHTML = `<button type="button" class="btn ghost" id="impBack">Chọn file khác</button>${st.ocr ? `<button type="button" class="btn ghost" id="impXls">${icon('download')} Tải bảng OCR (.xlsx)</button>` : ''}<button type="button" class="btn" id="impNext" ${it.length ? '' : 'disabled'}>Tiếp tục</button>`;
+    qs('#impBack').onclick = () => { st.ocr = null; pickStep(); };
+    if (st.ocr) qs('#impXls').onclick = () => st.X.writeFile(st.wb, 'OCR_du_toan.xlsx');
     qs('#eSheet').onchange = e => useSheet(e.target.value);
     qs('#eHi').onchange = e => { const r = N(e.target.value) - 1 - st.info.start; if (r < 0 || r >= st.info.raw.length) return toast('Dòng tiêu đề không hợp lệ.', true);
       st.hi = r; const m = estimateAutoMap(st.info, r); Object.assign(st, {map: m.map, labels: m.labels, dataStart: m.dataStart}); mapStep(); };
     qsa('[data-map]', body).forEach(s => s.onchange = () => { st.map[s.dataset.map] = s.value === '' ? [] : s.value.split(',').map(Number); mapStep(); });
     qsa('[name=emode]', body).forEach(r => r.onchange = () => { st.mode = r.value; });
-    qs('#impNext').onclick = () => planStep();
+    qs('#impNext').onclick = () => { if (st.ocr) { st.reviewRows = null; reviewStep(); } else planStep(); };
   };
   const payload = () => ({project_id: d.project.project_id, mode: st.mode,
-    items: st.ai ? st.aiItems : st.parsed.rows.filter(r => r.type !== 'skip').map(r => r.type === 'group' ? {_line: r._line, is_group: true, level: r.level, item_no: r.item_no, item_code: r.item_code, item_name: r.item_name}
+    items: st.ocr ? st.aiItems : st.parsed.rows.filter(r => r.type !== 'skip').map(r => r.type === 'group' ? {_line: r._line, is_group: true, level: r.level, item_no: r.item_no, item_code: r.item_code, item_name: r.item_name}
       : {_line: r._line, item_no: r.item_no, item_code: r.item_code, item_name: r.item_name, unit: r.unit, qty: r.qty, unit_price: r.unit_price, amount: r.amount})});
   const planStep = async () => {
     const b = qs('#impNext'); b.disabled = true; b.textContent = 'Đang kiểm tra…';
@@ -4873,7 +5029,7 @@ function importEstimateExcel() {
         ${r.kept_linked ? `<div class="imp-msg">${icon('alert')}<span>Giữ lại <b>${nf0.format(r.kept_linked)}</b> hạng mục cũ không có trong file vì <b>đã gắn hợp đồng</b> (đưa xuống cuối dự toán): ${esc(r.kept_names.join('; '))}${r.kept_linked > r.kept_names.length ? '…' : ''}</span></div>` : ''}
         <div class="imp-msg ok-msg">${icon('check')}<span>Dữ liệu hợp lệ. Bấm <b>Nhập dự toán</b> để ghi.</span></div>`;
       foot.innerHTML = `<button type="button" class="btn ghost" id="impBack">Quay lại</button><button type="button" class="btn" id="impGo">${icon('upload')} Nhập dự toán</button>`;
-      qs('#impBack').onclick = () => st.ai ? aiStep() : mapStep();
+      qs('#impBack').onclick = () => st.ocr ? reviewStep() : mapStep();
       qs('#impGo').onclick = async () => {
         const g = qs('#impGo'); g.disabled = true; g.textContent = 'Đang nhập…';
         try { const res = await callApi('importEstimate', Object.assign(payload(), {commit: true})); done = true; closeModal();
@@ -5009,24 +5165,14 @@ function boqField(opts) {
         const files = Array.from(fin.files); fin.value = ''; if (!files.length) return;
         const info = qs('#boqInfo', root), btn = qs('#boqFile', root), old = info.innerHTML; btn.disabled = true;
         try {
-          let rows;
+          let X, wb, src;
           const xls = files.find(isXlsFile);
-          if (xls) {
-            info.textContent = 'Đang đọc ' + xls.name + '…';
-            const X = await loadXlsx(), wb = X.read(await xls.arrayBuffer(), {type: 'array'});
-            let best = null;
-            wb.SheetNames.forEach(n => { const ws = wb.Sheets[n]; if (!ws || !ws['!ref']) return; const inf = estimateSheetInfo(X, ws); if (inf.hi < 0) return;
-              const m = estimateAutoMap(inf, inf.hi), r = estimateParse(inf, m.map, m.dataStart).rows; const k = r.filter(x => x.type === 'item').length;
-              if (!best || k > best.k) best = {k, rows: r}; });
-            if (!best || !best.k) throw new Error('Không tìm thấy bảng (cần cột Nội dung, Đơn vị, Khối lượng) trong ' + xls.name + '.');
-            rows = best.rows;
-          } else {
-            if (!(S.boot.access || {}).ai) throw new Error('Đọc PDF / ảnh cần khóa Claude API – Quản trị thêm ANTHROPIC_API_KEY trong Script properties.');
-            const r = await aiReadFiles(files, {purpose: 'boq', project_id: st.pid || '', contract_id: opts.contractId || ''}, t => { info.textContent = t; });
-            if (r.errors.length) toast(r.errors.join(' · '), true);
-            rows = r.rows;
-            if (r.usage) toast('Claude đã đọc ' + r.parts + ' phần · ' + aiCostText(r.usage));
-          }
+          if (xls) { info.textContent = 'Đang đọc ' + xls.name + '…'; X = await loadXlsx(); wb = X.read(await xls.arrayBuffer(), {type: 'array'}); src = xls.name; }
+          else { const r = await ocrFilesToWorkbook(files, t => { info.textContent = t; }); X = r.X; wb = r.wb; src = 'OCR'; }
+          const best = bestSheetRows(X, wb);
+          if (!best || !best.k) throw new Error('Không tìm thấy bảng (cần cột Nội dung, Đơn vị, Khối lượng) trong ' + (xls ? xls.name : 'tài liệu') + '.');
+          const rows = xls ? best.rows : best.rows.map(ocrCheckRow);
+          const nChk = rows.filter(r => r.cls === 'chk-row').length;
           const items = rows.filter(x => x.type === 'item' && x.item_name);
           if (!items.length) throw new Error('Không có dòng hạng mục nào trong file.');
           // Khớp với dự toán: mã hiệu + nội dung → nội dung + đơn vị → mã hiệu + đơn vị (mã duy nhất).
@@ -5047,7 +5193,7 @@ function boqField(opts) {
           });
           drawLines();
           info.innerHTML = old;
-          toast(`Đã thêm ${linked + free} hạng mục: ${linked} khớp dự toán, ${free} ngoài dự toán${skipped ? ', bỏ ' + skipped + ' dòng khối lượng 0' : ''}. Kiểm tra lại khối lượng, đơn giá trước khi lưu.`);
+          toast(`Đã thêm ${linked + free} hạng mục (${src}): ${linked} khớp dự toán, ${free} ngoài dự toán${skipped ? ', bỏ ' + skipped + ' dòng khối lượng 0' : ''}${nChk ? '. ' + nChk + ' dòng OCR có KL × Đơn giá khác Thành tiền' : ''}. Kiểm tra lại khối lượng, đơn giá trước khi lưu.`, nChk > 0);
         } catch (e) { info.innerHTML = old; toast(e.message, true); }
         finally { btn.disabled = false; }
       };
