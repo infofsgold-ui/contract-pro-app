@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-build="b933236d99" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="vi" data-build="6501e2792a" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Contract Pro</title>
 <meta name="theme-color" content="#efeee7">
@@ -847,7 +847,7 @@ input.f.ro{background:var(--surface-3);color:var(--text-2)}
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts"></div>
 <script>
-window.CMP_BUILD = "b933236d99";
+window.CMP_BUILD = "6501e2792a";
 window.CMP_API_URL = "https://script.google.com/macros/s/AKfycbzIXM_b0CbZELvNOamNOFe6tr680EO6qqebVB4QXlrVix1IrsRdfrxKp_sfOFSerFnB0g/exec";
 window.google = { script: { get run() {
   let ok = function () {}, fail = function () {};
@@ -5163,14 +5163,15 @@ function boqField(opts) {
   // KL đã ký ở các HĐ đầu ra KHÁC (để tính còn lại / vượt dự toán).
   const others = e => (e.contracts || []).filter(k => k.dir === 'OUT' && k.contract_id !== opts.contractId).reduce((s, k) => s + N(k.qty), 0);
   const rowHtml = (b, i) => {
-    const e = b.estimate_item_id ? estOf(b.estimate_item_id) : null, locked = N(b.committed_qty) > 0, free = !b.estimate_item_id;
+    const det = N(b.committed_qty) - N(b.opening_qty), e = b.estimate_item_id ? estOf(b.estimate_item_id) : null, locked = det > 1e-9, free = !b.estimate_item_id;
     return `<tr data-i="${i}">
       <td class="num">${i + 1}</td>
       <td>${free ? `<input class="f" data-k="item_name" placeholder="Nội dung công việc (ngoài dự toán)" value="${esc(b.item_name || '')}" ${locked ? 'disabled' : ''}>`
         : `<b>${esc(b.item_name)}</b><div class="sub"><span class="code">${esc(b.item_code || '')}</span>${e ? ` · DT ${Q(e.qty)} ${esc(e.unit)} × ${nf0.format(N(e.unit_price))}` : ''}</div>`}
         <div class="sub" data-warn></div></td>
       <td>${free ? `<input class="f" data-k="unit" style="width:70px" value="${esc(b.unit || '')}" ${locked ? 'disabled' : ''}>` : esc(b.unit)}</td>
-      <td class="num">${qtyInput('contract_qty', b.contract_qty)}${locked ? `<div class="sub">đã NT ${Q(b.committed_qty)}</div>` : ''}</td>
+      <td class="num">${qtyInput('contract_qty', b.contract_qty)}${locked ? `<div class="sub">đã NT chi tiết ${Q(det)}</div>` : ''}</td>
+      ${opts.opening ? `<td class="num">${qtyInput('opening_qty', N(b.opening_qty) || '')}</td>` : ''}
       <td class="num"><input class="f money" type="text" inputmode="numeric" autocomplete="off" data-money data-k="unit_price" value="${esc(fmtMoneyText(b.unit_price))}" ${locked ? 'disabled title="Đã có nghiệm thu – không đổi đơn giá"' : ''}></td>
       <td class="num" data-v></td>
       <td>${locked ? '' : `<button type="button" class="icon-btn sm" data-rm title="Bỏ hạng mục">${icon('x')}</button>`}</td></tr>`;
@@ -5183,25 +5184,28 @@ function boqField(opts) {
         <button type="button" class="btn sm ghost" id="boqFree">${icon('plus')} Dòng ngoài dự toán</button></div>
       <div class="muted small" id="boqInfo"></div>
       <div class="boq-res" id="boqRes" hidden></div>
-      <div class="table-wrap boq-tbl"><table><thead><tr><th class="num" style="width:36px">#</th><th>Hạng mục</th><th>ĐVT</th><th class="num">KL hợp đồng</th><th class="num">Đơn giá HĐ (₫)</th><th class="num">Thành tiền</th><th></th></tr></thead><tbody id="boqBody"></tbody></table></div>
-      <div class="boq-foot"><span id="boqSum"></span></div></div>`;
+      <div class="table-wrap boq-tbl"><table><thead><tr><th class="num" style="width:36px">#</th><th>Hạng mục</th><th>ĐVT</th><th class="num">KL hợp đồng</th>${opts.opening ? '<th class="num" title="Khối lượng đã nghiệm thu bằng các đợt nhập tổng tiền, trước khi nghiệm thu chi tiết">KL đã NT trước</th>' : ''}<th class="num">Đơn giá HĐ (₫)</th><th class="num">Thành tiền</th><th></th></tr></thead><tbody id="boqBody"></tbody></table></div>
+      <div class="boq-foot">${opts.opening ? `<button type="button" class="btn sm ghost" id="boqOpenFill" style="margin-right:auto" title="Khối lượng đã nghiệm thu trước = KL hợp đồng × (giá trị các đợt nghiệm thu tổng tiền ÷ tổng giá trị hạng mục)">Điền KL đã NT trước theo tỷ lệ</button>` : ''}<span id="boqSum"></span></div></div>`;
   let root, form, recalc;
   const readRow = tr => { const b = st.lines[Number(tr.dataset.i)];
-    qsa('[data-k]', tr).forEach(el => { const k = el.dataset.k; b[k] = k === 'contract_qty' ? parseQty(el.value) : k === 'unit_price' ? parseMoney(el.value) : el.value.trim(); }); };
+    qsa('[data-k]', tr).forEach(el => { const k = el.dataset.k; b[k] = k === 'contract_qty' || k === 'opening_qty' ? parseQty(el.value) : k === 'unit_price' ? parseMoney(el.value) : el.value.trim(); }); };
   const paint = () => {
     let total = 0;
     qsa('#boqBody tr', root).forEach(tr => {
       const b = st.lines[Number(tr.dataset.i)], v = Math.round(N(b.contract_qty) * N(b.unit_price)); total += v;
       qs('[data-v]', tr).textContent = nf0.format(v);
       const e = b.estimate_item_id ? estOf(b.estimate_item_id) : null, w = qs('[data-warn]', tr);
-      const bad = b.contract_qty === '' || isNaN(b.contract_qty) || !(N(b.contract_qty) > 0);
-      tr.classList.toggle('bad-row', bad && b.contract_qty !== '');
+      const bad = (b.contract_qty === '' || isNaN(b.contract_qty) || !(N(b.contract_qty) > 0)) && b.contract_qty !== '';
+      const badOpen = opts.opening && (isNaN(b.opening_qty) || N(b.opening_qty) > N(b.contract_qty) + 1e-9);
+      tr.classList.toggle('bad-row', bad || badOpen);
       if (e) { const tot = others(e) + N(b.contract_qty), rem = N(e.qty) - others(e);
         w.innerHTML = tot > N(e.qty) + 1e-6 ? `<span class="pill bad">Vượt dự toán +${Q(tot - N(e.qty))} ${esc(e.unit)}</span> <span class="muted">(HĐ khác đã ký ${Q(others(e))})</span>`
           : `<span class="muted">Dự toán còn chưa ký (sau HĐ này): ${Q(Math.max(0, rem - N(b.contract_qty)))} ${esc(e.unit)}</span>`; }
       else w.innerHTML = b.estimate_item_id ? '' : '<span class="pill neu">Ngoài dự toán</span>';
     });
-    qs('#boqSum', root).innerHTML = st.lines.length ? `<b>${st.lines.length}</b> hạng mục · tổng <b>${esc(money(total))}</b>` : '<span class="muted">Chưa có hạng mục.</span>';
+    const openVal = opts.opening ? st.lines.reduce((s, b) => s + Math.round(N(b.opening_qty) * N(b.unit_price)), 0) : 0, lg = opts.opening ? N(opts.opening.legacy) : 0;
+    qs('#boqSum', root).innerHTML = (st.lines.length ? `<b>${st.lines.length}</b> hạng mục · tổng <b>${esc(money(total))}</b>` : '<span class="muted">Chưa có hạng mục.</span>')
+      + (opts.opening ? `<br><span class="${openVal > lg * 1.01 + 1000 ? 'bad' : 'muted'}">KL đã NT trước: <b>${esc(money(openVal))}</b> / các đợt nghiệm thu tổng tiền <b>${esc(money(lg))}</b>${Math.abs(lg - openVal) > 1000 ? ' · chênh ' + esc(money(lg - openVal)) : ' · khớp'}</span>` : '');
     if (opts.onTotal) opts.onTotal(total, st.lines.length, form);
     if (recalc) recalc();
   };
@@ -5295,6 +5299,13 @@ function boqField(opts) {
         } catch (e) { info.innerHTML = old; toast(e.message, true); }
         finally { btn.disabled = false; }
       };
+      const of = qs('#boqOpenFill', root);
+      if (of) of.onclick = () => {
+        const tot = st.lines.reduce((s, b) => s + Math.round(N(b.contract_qty) * N(b.unit_price)), 0), r = tot ? Math.min(1, N(opts.opening.legacy) / tot) : 0;
+        if (!r) return toast('Chưa có tổng giá trị hạng mục để tính tỷ lệ.', true);
+        st.lines.forEach(b => { b.opening_qty = Math.floor(N(b.contract_qty) * r * 10000) / 10000; });
+        drawLines(); toast('Đã điền KL đã nghiệm thu trước = ' + nf1.format(r * 100) + '% KL hợp đồng mỗi hạng mục. Sửa lại từng dòng theo biên bản thực tế nếu khác.');
+      };
       qs('#boqFree', root).onclick = () => { st.lines.push({estimate_item_id: '', item_name: '', unit: '', contract_qty: '', unit_price: ''}); drawLines();
         const last = qs('#boqBody tr:last-child [data-k=item_name]', root); if (last) last.focus(); };
       const body = qs('#boqBody', root);
@@ -5311,8 +5322,9 @@ function boqField(opts) {
       if (!b.estimate_item_id && !String(b.item_name || '').trim()) throw new Error(label + ': nhập nội dung công việc.');
       if (!b.estimate_item_id && !String(b.unit || '').trim()) throw new Error(label + ': nhập đơn vị tính.');
       if (b.contract_qty === '' || isNaN(b.contract_qty) || !(N(b.contract_qty) > 0)) throw new Error(label + ': khối lượng hợp đồng phải lớn hơn 0.');
+      if (opts.opening && (isNaN(b.opening_qty) || N(b.opening_qty) < 0)) throw new Error(label + ': khối lượng đã nghiệm thu trước không hợp lệ.');
       return {boq_id: b.boq_id || '', estimate_item_id: b.estimate_item_id || '', item_code: b.item_code || '', item_name: b.item_name, unit: b.unit,
-        contract_qty: N(b.contract_qty), unit_price: N(b.unit_price), notes: b.notes || ''};
+        contract_qty: N(b.contract_qty), unit_price: N(b.unit_price), notes: b.notes || '', opening_qty: N(b.opening_qty) || ''};
     })};
 }
 const boqWarnText = w => (w || []).length ? ' Cảnh báo vượt dự toán: ' + w.slice(0, 3).map(x => x.item_name + ' (+' + nfq.format(x.over_qty) + ' ' + x.unit + ')').join('; ') + (w.length > 3 ? '…' : '') : '';
@@ -5322,8 +5334,11 @@ function boqView(d, c, id, canEdit) {
   if (!d.estimate_ready) return `<div class="card-body">${estReadyMsg()}</div>`;
   const rows = d.boq || [], total = rows.reduce((s, b) => s + N(b.line_value), 0), cv = N(c.contract_value);
   const over = rows.filter(b => b.est && b.est.over).length, outside = rows.filter(b => !b.estimate_item_id).length;
+  const legacy = (d.acceptances || []).filter(a => ['DRAFT','PENDING','APPROVED'].includes(a.status) && !N(a.detail_count)).reduce((s, a) => s + N(a.value_excl_vat), 0);
+  const openVal = rows.reduce((s, b) => s + Math.round(N(b.opening_qty) * N(b.unit_price)), 0);
   return `<div class="toolbar"><span class="muted small">${rows.length ? `Tổng hạng mục <b>${money(total)}</b> / giá trị HĐ trước VAT <b>${money(cv)}</b>${cv - total > 0.5 ? ` · chưa phân bổ <b>${money(cv - total)}</b>` : ''}` : 'Hợp đồng chưa có hạng mục – nghiệm thu nhập tổng giá trị.'}
-      ${over ? ` · <span class="pill bad">${over} hạng mục vượt dự toán</span>` : ''}${outside ? ` · <span class="pill neu">${outside} ngoài dự toán</span>` : ''}</span>
+      ${over ? ` · <span class="pill bad">${over} hạng mục vượt dự toán</span>` : ''}${outside ? ` · <span class="pill neu">${outside} ngoài dự toán</span>` : ''}
+      ${rows.length && legacy > 0 ? `<br>Nghiệm thu tổng tiền (chưa chi tiết) <b>${money(legacy)}</b> · đã phân bổ KL đã NT trước <b>${money(openVal)}</b>${Math.abs(legacy - openVal) > 1000 ? ` <span class="pill warn">còn ${money(legacy - openVal)} chưa phân bổ</span>` : ' <span class="pill ok">Khớp</span>'}` : ''}</span>
       ${canEdit && outside ? `<button class="btn sm ghost" style="margin-left:auto" onclick="relinkBoqUi('${esc(c.project_id)}','${esc(id)}')" title="Khớp dòng ngoài dự toán với hạng mục dự toán theo mã hiệu / nội dung / đơn vị">${icon('check')} Gắn với dự toán</button>` : ''}
       ${canEdit ? `<button class="btn sm" style="${outside ? '' : 'margin-left:auto'}" onclick="editBoq()">${icon('edit')} ${rows.length ? 'Sửa hạng mục' : 'Nhập hạng mục theo dự toán'}</button>` : ''}</div>` +
     table([
@@ -5332,7 +5347,7 @@ function boqView(d, c, id, canEdit) {
       {h:'KL hợp đồng', num:1, f:b => `${Q(b.contract_qty)} <span class="muted">${esc(b.unit)}</span>`},
       {h:'Đơn giá', num:1, f:b => nf0.format(b.unit_price)},
       {h:'Thành tiền', num:1, f:b => M(b.line_value)},
-      {h:'Đã nghiệm thu', num:1, f:b => N(b.accepted_qty) ? `${Q(b.accepted_qty)}<div class="sub">${esc(moneyShort(b.accepted_value))}</div>` : '<span class="muted">—</span>'},
+      {h:'Đã nghiệm thu', num:1, f:b => N(b.accepted_qty) ? `${Q(b.accepted_qty)}<div class="sub">${esc(moneyShort(b.accepted_value))}${N(b.opening_qty) ? ' · gồm ' + Q(b.opening_qty) + ' trước chi tiết' : ''}</div>` : '<span class="muted">—</span>'},
       {h:'Đang chờ duyệt', num:1, f:b => N(b.committed_qty) - N(b.accepted_qty) > 0 ? Q(N(b.committed_qty) - N(b.accepted_qty)) : '<span class="muted">—</span>'},
       {h:'Còn lại', num:1, f:b => N(b.remain_qty) > 0 ? Q(b.remain_qty) : '<span class="pill ok">Đủ KL</span>'},
       {h:'Tiến độ', w:'150px', f:b => progressCell(b.accepted_qty, b.contract_qty)}
@@ -5341,10 +5356,13 @@ function boqView(d, c, id, canEdit) {
 function editBoq() {
   const c = S.curContract, d = S.curContractDetail; if (!c || !d) return;
   const approved = ['ACTIVE','COMPLETED'].includes(c.status);
-  const fields = [boqField({project: () => c.project_id, contractId: c.contract_id, lines: d.boq || []})];
+  const legacy = (d.acceptances || []).filter(a => ['DRAFT','PENDING','APPROVED'].includes(a.status) && !N(a.detail_count)).reduce((s, a) => s + N(a.value_excl_vat), 0);
+  const hasOpen = (d.boq || []).some(b => N(b.opening_qty) > 0);
+  const fields = [boqField({project: () => c.project_id, contractId: c.contract_id, lines: d.boq || [], opening: legacy > 0 || hasOpen ? {legacy} : null})];
   if (approved) fields.push({type:'section', label:'Lý do sửa', hint:'Hợp đồng đã duyệt – bắt buộc, lưu vào Lịch sử sửa'}, {name:'edit_reason', label:'Lý do sửa', type:'textarea', required:1, full:1});
   openForm({title: 'Hạng mục hợp đồng – ' + c.contract_code, submit: 'Lưu hạng mục', wide: 1,
-    intro: `Chọn hạng mục từ dự toán dự án <b>${esc(L.project(c.project_id))}</b>, ghi khối lượng và đơn giá theo hợp đồng. Tổng không vượt giá trị HĐ trước VAT <b>${money(c.contract_value)}</b> (tăng qua Phụ lục). Vượt khối lượng dự toán: vẫn lưu, có cảnh báo.`,
+    intro: (legacy > 0 ? `<b>HĐ đã nghiệm thu ${money(legacy)} bằng tổng tiền</b> (chưa chi tiết): ghi <b>KL đã NT trước</b> của từng hạng mục (theo biên bản cũ, hoặc bấm <i>Điền theo tỷ lệ</i>) để khối lượng còn được nghiệm thu tính đúng. Tổng giá trị KL đã NT trước không vượt ${money(legacy)}.<br>` : '')
+      + `Chọn hạng mục từ dự toán dự án <b>${esc(L.project(c.project_id))}</b>, ghi khối lượng và đơn giá theo hợp đồng. Tổng không vượt giá trị HĐ trước VAT <b>${money(c.contract_value)}</b> (tăng qua Phụ lục). Vượt khối lượng dự toán: vẫn lưu, có cảnh báo.`,
     fields,
     onSubmit: async o => {
       const r = await callApi('saveBoq', {contract_id: c.contract_id, rows: o.boq, edit_reason: o.edit_reason});
@@ -5402,7 +5420,7 @@ function accDetailField(opts) {
       <div class="table-wrap boq-tbl"><table><thead><tr><th>Hạng mục</th><th class="num">KL HĐ</th><th class="num">Đã NT trước</th><th class="num">Còn lại</th><th class="num">KL kỳ này</th><th class="num">Lũy kế</th><th class="num">Đơn giá</th><th class="num">Thành tiền</th></tr></thead>
       <tbody>${st.lines.map((b, i) => { const rem = N(b.contract_qty) - N(b.prev_qty);
         return `<tr data-i="${i}" data-q="${esc(foldTxt(b.item_code + ' ' + b.item_name))}"><td>${esc(b.item_name)}<div class="sub"><span class="code">${esc(b.item_code || '')}</span> · ${esc(b.unit)}</div></td>
-        <td class="num">${Q(b.contract_qty)}</td><td class="num">${Q(b.prev_qty)}${N(b.approved_qty) !== N(b.prev_qty) ? `<div class="sub">đã duyệt ${Q(b.approved_qty)}</div>` : ''}</td>
+        <td class="num">${Q(b.contract_qty)}</td><td class="num">${Q(b.prev_qty)}${N(b.approved_qty) !== N(b.prev_qty) ? `<div class="sub">đã duyệt ${Q(b.approved_qty)}</div>` : ''}${N(b.opening_qty) ? `<div class="sub">gồm ${Q(b.opening_qty)} trước chi tiết</div>` : ''}</td>
         <td class="num">${rem > 0 ? Q(rem) : '<span class="pill ok">Đủ</span>'}</td><td class="num">${qtyInput('qty', N(b.current_qty) || '', rem <= 0 && !N(b.current_qty) ? 'disabled' : '')}</td>
         <td class="num" data-cum></td><td class="num">${nf0.format(b.unit_price)}</td><td class="num" data-v></td></tr>`; }).join('')}</tbody></table></div>
       <div class="boq-foot"><span id="adSum"></span></div></div>`;
