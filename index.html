@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-build="6501e2792a" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="vi" data-build="7e37f346c1" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Contract Pro</title>
 <meta name="theme-color" content="#efeee7">
@@ -847,7 +847,7 @@ input.f.ro{background:var(--surface-3);color:var(--text-2)}
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts"></div>
 <script>
-window.CMP_BUILD = "6501e2792a";
+window.CMP_BUILD = "7e37f346c1";
 window.CMP_API_URL = "https://script.google.com/macros/s/AKfycbzIXM_b0CbZELvNOamNOFe6tr680EO6qqebVB4QXlrVix1IrsRdfrxKp_sfOFSerFnB0g/exec";
 window.google = { script: { get run() {
   let ok = function () {}, fail = function () {};
@@ -4331,6 +4331,15 @@ function parseQty(v) {
 const qtyInput = (k, v, extra) => `<input class="f qty-in" type="text" inputmode="decimal" autocomplete="off" data-k="${k}" value="${v === '' || v == null ? '' : esc(nfq.format(N(v)))}" ${extra || ''}>`;
 const estReadyMsg = () => `<div class="imp-msg bad">${icon('alert')}<span>Chưa có bảng Dự toán trên Google Sheet. Quản trị mở Apps Script và chạy <b>setupDatabase()</b> một lần.</span></div>`;
 
+// Dự toán gửi dạng gọn (items_packed {cols, rows} + cmap danh mục HĐ) → dựng lại danh sách hạng mục như cũ.
+function unpackEstimate(d) {
+  if (!d || !d.items_packed) return d;
+  const cols = d.items_packed.cols, n = cols.length;
+  const items = d.items_packed.rows.map(r => { const o = {}; cols.forEach((k, i) => o[k] = r[i]);
+    if (!o.is_group) o.contracts = (r[n] || []).map(x => ({contract_id: d.cmap[x[0]][0], code: d.cmap[x[0]][1], dir: d.cmap[x[0]][2], status: d.cmap[x[0]][3], qty: x[1], accepted: x[2]}));
+    return o; });
+  const out = Object.assign({}, d, {items}); delete out.items_packed; delete out.cmap; return out;
+}
 /* ---------- Trang Dự toán ---------- */
 PAGES.estimate = async function (pid) {
   loading();
@@ -4361,7 +4370,7 @@ PAGES.estimate = async function (pid) {
     bindRows(qs('#estList'), rows, p => go('estimate', p.project_id));
     return;
   }
-  const d = await callApiFast('estimateData', {project_id: pid});
+  const d = unpackEstimate(await callApiFast('estimateData', {project_id: pid, packed: true}));
   if (navStale(seq)) return;
   S.curEstimate = d;
   const ui = S.ui.estimate || (S.ui.estimate = {});
@@ -5236,7 +5245,7 @@ function boqField(opts) {
     if (!pid) { info.textContent = 'Chọn dự án để lấy hạng mục từ dự toán.'; return; }
     info.textContent = 'Đang tải dự toán…';
     try {
-      const d = await callApi('estimateData', {project_id: pid});
+      const d = unpackEstimate(await callApi('estimateData', {project_id: pid, packed: true}));
       if (st.pid !== pid || !root.isConnected) return;
       st.est = d;
       info.innerHTML = !d.ready ? 'Chưa có bảng Dự toán – Quản trị chạy setupDatabase().' : d.summary.items
