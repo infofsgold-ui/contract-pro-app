@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-build="80e504a587" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="vi" data-build="422863f7f2" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Contract Pro</title>
 <meta name="theme-color" content="#efeee7">
@@ -846,7 +846,7 @@ input.f.ro{background:var(--surface-3);color:var(--text-2)}
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts"></div>
 <script>
-window.CMP_BUILD = "80e504a587";
+window.CMP_BUILD = "422863f7f2";
 window.CMP_API_URL = "https://script.google.com/macros/s/AKfycbzIXM_b0CbZELvNOamNOFe6tr680EO6qqebVB4QXlrVix1IrsRdfrxKp_sfOFSerFnB0g/exec";
 window.google = { script: { get run() {
   let ok = function () {}, fail = function () {};
@@ -4361,10 +4361,11 @@ PAGES.estimate = async function (pid) {
   ${d.ready ? '' : estReadyMsg()}
   <div class="grid kpis">
     <div class="card kpi"><div class="lbl">Giá trị dự toán</div><div class="val">${M(sm.total)}</div><div class="sub"><b>${nf0.format(sm.items)}</b> hạng mục công việc</div></div>
-    <div class="card kpi"><div class="lbl">Đã ký hợp đồng (đầu ra)</div><div class="val">${M(sm.contracted)}</div><div class="sub"><b>${nf1.format(pct(sm.contracted, sm.total))}%</b> dự toán${sm.outside_lines ? ` · ngoài DT ${esc(moneyShort(sm.outside_value))}` : ''}</div></div>
+    <div class="card kpi"><div class="lbl">Đã ký hợp đồng (đầu ra)</div><div class="val">${M(sm.contracted)}</div><div class="sub"><b>${nf1.format(pct(sm.contracted, sm.total))}%</b> dự toán${sm.outside_lines ? ` · <b class="bad">ngoài DT ${esc(moneyShort(sm.outside_value))}</b>` : ''}${sm.contracted_in ? ` · đầu vào ${esc(moneyShort(sm.contracted_in))}` : ''}</div></div>
     <div class="card kpi"><div class="lbl">Đã nghiệm thu</div><div class="val">${M(sm.accepted)}</div><div class="sub"><b>${nf1.format(pct(sm.accepted, sm.contracted))}%</b> giá trị đã ký</div></div>
     <div class="card kpi"><div class="lbl">Vượt dự toán</div><div class="val">${nf0.format(sm.over)}</div><div class="sub">${sm.over ? '<b class="bad">hạng mục</b> có tổng KL các HĐ &gt; KL dự toán' : 'Không có hạng mục vượt'}</div></div>
   </div>
+  ${estContractsCard(d)}
   <div class="card" style="margin-top:14px">
     <div class="toolbar">
       <label class="search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="eq" placeholder="Tìm mã hiệu, nội dung, số HĐ…" value="${esc(ui.q)}"></label>
@@ -4413,11 +4414,56 @@ PAGES.estimate = async function (pid) {
         async () => { const r = await callApi('removeEstimateItem', {estimate_item_id: x.estimate_item_id}); refresh('Đã xóa ' + r.removed + ' dòng dự toán.'); }); });
     const more = qs('#emore'); if (more) more.onclick = () => { ui.show += 300; draw(); };
   };
+  const ecH = qs('#ecHead'); if (ecH) ecH.onclick = e => { if (e.target.closest('a,button')) return; ui.showC = ecH.dataset.open !== '1'; PAGES.estimate(pid); };
+  const ecL = qs('#ecLink'); if (ecL) ecL.onclick = e => { e.stopPropagation(); relinkBoqUi(pid); };
   qs('#eq').oninput = debounce(e => { ui.q = e.target.value; ui.show = 300; draw(); }, 200);
   qsa('#ef button').forEach(b => b.onclick = () => { ui.f = b.dataset.f; ui.show = 300; qsa('#ef button').forEach(x => x.classList.toggle('on', x === b)); draw(); });
   draw();
 };
 
+// Hợp đồng của dự án: tình trạng gắn hạng mục với dự toán – giải thích vì sao HĐ chưa vào cột "Đã ký HĐ".
+function estContractsCard(d) {
+  // HĐ cần xử lý lên đầu: còn dòng ngoài dự toán → đã có hạng mục → chưa nhập hạng mục.
+  const cs = (d.contracts || []).slice().sort((a, b) => (b.unlinked > 0) - (a.unlinked > 0) || (b.lines > 0) - (a.lines > 0) || String(a.contract_code).localeCompare(String(b.contract_code)));
+  if (!d.ready) return '';
+  const mt = cs.reduce((a, c) => a + c.matchable, 0), un = cs.reduce((a, c) => a + c.unlinked, 0), noBoq = cs.filter(c => !c.lines).length;
+  const ui = S.ui.estimate || {}, open = ui.showC != null ? ui.showC : (un > 0 || noBoq > 0);
+  const why = c => {
+    if (['TERMINATED','REJECTED','CANCELLED','VOID'].includes(c.status)) return '<span class="muted">HĐ đã chấm dứt – chỉ tính phần đã nghiệm thu</span>';
+    if (!c.lines) return '<span class="pill warn">Chưa nhập hạng mục</span> <span class="muted small">mở HĐ › tab Hạng mục</span>';
+    const out = [];
+    if (c.unlinked) out.push(`<span class="pill bad">${c.unlinked} dòng ngoài dự toán</span>${c.matchable ? ` <span class="muted small">tự gắn được ${c.matchable}</span>` : ''}`);
+    if (c.dir === 'IN') out.push('<span class="pill info">HĐ đầu vào</span> <span class="muted small">không cộng vào “Đã ký HĐ”</span>');
+    if (!out.length) out.push('<span class="pill ok">Đã gắn đủ</span>');
+    return out.join(' ');
+  };
+  return `<div class="card" style="margin-top:14px">
+    <div class="card-head" style="cursor:pointer" id="ecHead" data-open="${open ? 1 : 0}"><div><h2>Hợp đồng của dự án (${cs.length})</h2><small>Cột “Đã ký HĐ” chỉ cộng các dòng ở tab <b>Hạng mục</b> của HĐ <b>đầu ra</b> đã <b>gắn với hạng mục dự toán</b>. “Hạng mục chi phí” trên form HĐ dùng cho Báo cáo dòng tiền, không liên kết dự toán.</small></div>
+      <span class="muted small">${open ? 'Thu gọn ▲' : 'Xem ▼'}</span></div>
+    ${open ? `${mt && d.can_link ? `<div class="imp-msg" style="margin:0 16px 12px">${icon('alert')}<span><b>${un}</b> dòng hạng mục HĐ đang <b>ngoài dự toán</b> (thường do nhập hạng mục trước khi có dự toán). Hệ thống khớp được <b>${mt}</b> dòng theo mã hiệu / nội dung / đơn vị.
+        <button class="btn sm" id="ecLink" style="margin-left:8px">${icon('check')} Tự gắn ${mt} dòng vào dự toán</button></span></div>` : ''}
+      ${cs.length ? table([
+        {h:'Hợp đồng', f:c => `<a onclick="go('contract','${esc(c.contract_id)}')"><span class="code">${esc(c.contract_code)}</span></a><div class="sub">${esc(c.contract_name)}</div>`},
+        {h:'Loại', f:c => c.dir === 'IN' ? 'Đầu vào' : 'Đầu ra'}, {h:'Trạng thái', f:c => pill(c.status)},
+        {h:'Giá trị HĐ', num:1, f:c => M(c.value)},
+        {h:'Đã gắn dự toán', num:1, f:c => c.linked ? `${c.linked} dòng<div class="sub">${esc(moneyShort(c.linked_value))}</div>` : '<span class="muted">—</span>'},
+        {h:'Ngoài dự toán', num:1, f:c => c.unlinked ? `${c.unlinked} dòng<div class="sub">${esc(moneyShort(c.unlinked_value))}</div>` : '<span class="muted">—</span>'},
+        {h:'Tình trạng', f:why}
+      ], cs) : `<div class="empty">${icon('doc')}Chưa có hợp đồng nào chọn dự án này. Kiểm tra trường <b>Dự án</b> trên hợp đồng.</div>`}` : ''}
+  </div>`;
+}
+// Tự gắn dòng "ngoài dự toán" của HĐ vào hạng mục dự toán (khớp mã hiệu / nội dung / đơn vị). contractId để trống = mọi HĐ của dự án.
+async function relinkBoqUi(projectId, contractId) {
+  try {
+    const r = await callApi('relinkBoq', {project_id: projectId, contract_id: contractId || ''});
+    if (!r.matched) return toast(r.unmatched ? `Không khớp được dòng nào (${r.unmatched} dòng ngoài dự toán khác mã hiệu / nội dung / đơn vị với dự toán). Sửa ở tab Hạng mục: bỏ dòng và chọn lại từ dự toán.` : 'Không có dòng ngoài dự toán.', true);
+    confirmBox('Gắn hạng mục vào dự toán', `Gắn <b>${r.matched}</b> dòng hạng mục của ${r.contracts.map(c => `<b>${esc(c.contract_code)}</b> (${c.linked})`).join(', ')} vào hạng mục dự toán tương ứng.
+      <p class="muted small" style="margin-top:8px">Chỉ thêm liên kết; khối lượng, đơn giá, giá trị HĐ giữ nguyên. Ghi Lịch sử sửa của HĐ.${r.unmatched ? ` Còn ${r.unmatched} dòng không khớp – sửa tay ở tab Hạng mục.` : ''}</p>`, 'Gắn', async () => {
+      const x = await callApi('relinkBoq', {project_id: projectId, contract_id: contractId || '', commit: true});
+      refresh(`Đã gắn ${x.matched} dòng hạng mục vào dự toán.`);
+    });
+  } catch (e) { toast(e.message, true); }
+}
 // Thêm / sửa một dòng dự toán. rec: dòng đang sửa; after: thêm ngay dưới dòng này.
 function editEstimateItem(rec, after) {
   const d = S.curEstimate; if (!d) return;
@@ -5244,7 +5290,8 @@ function boqView(d, c, id, canEdit) {
   const over = rows.filter(b => b.est && b.est.over).length, outside = rows.filter(b => !b.estimate_item_id).length;
   return `<div class="toolbar"><span class="muted small">${rows.length ? `Tổng hạng mục <b>${money(total)}</b> / giá trị HĐ trước VAT <b>${money(cv)}</b>${cv - total > 0.5 ? ` · chưa phân bổ <b>${money(cv - total)}</b>` : ''}` : 'Hợp đồng chưa có hạng mục – nghiệm thu nhập tổng giá trị.'}
       ${over ? ` · <span class="pill bad">${over} hạng mục vượt dự toán</span>` : ''}${outside ? ` · <span class="pill neu">${outside} ngoài dự toán</span>` : ''}</span>
-      ${canEdit ? `<button class="btn sm" style="margin-left:auto" onclick="editBoq()">${icon('edit')} ${rows.length ? 'Sửa hạng mục' : 'Nhập hạng mục theo dự toán'}</button>` : ''}</div>` +
+      ${canEdit && outside ? `<button class="btn sm ghost" style="margin-left:auto" onclick="relinkBoqUi('${esc(c.project_id)}','${esc(id)}')" title="Khớp dòng ngoài dự toán với hạng mục dự toán theo mã hiệu / nội dung / đơn vị">${icon('check')} Gắn với dự toán</button>` : ''}
+      ${canEdit ? `<button class="btn sm" style="${outside ? '' : 'margin-left:auto'}" onclick="editBoq()">${icon('edit')} ${rows.length ? 'Sửa hạng mục' : 'Nhập hạng mục theo dự toán'}</button>` : ''}</div>` +
     table([
       {h:'#', f:b => `<span class="muted">${b.seq}</span>`, w:'40px'},
       {h:'Hạng mục', f:b => `${esc(b.item_name)}<div class="sub"><span class="code">${esc(b.item_code || '')}</span>${!b.estimate_item_id ? ' <span class="pill neu">Ngoài dự toán</span>' : ''}${b.est && b.est.over ? ` <span class="pill bad">Vượt DT: các HĐ ${Q(b.est.c_qty)} / DT ${Q(b.est.qty)}</span>` : ''}</div>`},
