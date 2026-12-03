@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-build="7e37f346c1" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="vi" data-build="95a263c6a2" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Contract Pro</title>
 <meta name="theme-color" content="#efeee7">
@@ -847,7 +847,7 @@ input.f.ro{background:var(--surface-3);color:var(--text-2)}
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts"></div>
 <script>
-window.CMP_BUILD = "7e37f346c1";
+window.CMP_BUILD = "95a263c6a2";
 window.CMP_API_URL = "https://script.google.com/macros/s/AKfycbzIXM_b0CbZELvNOamNOFe6tr680EO6qqebVB4QXlrVix1IrsRdfrxKp_sfOFSerFnB0g/exec";
 window.google = { script: { get run() {
   let ok = function () {}, fail = function () {};
@@ -1742,9 +1742,10 @@ function acceptanceTable(rows, inContract) {
     {h:'Biên bản đã ký', f:a => a.signed_file_url ? fileLink(a.signed_file_url, 'Bản ký') + `<div class="sub">${fdate(a.signed_uploaded_at)}</div>` : '<span class="muted">Chưa tải</span>'},
     {h:'', f:a => { S.accRows = S.accRows || {}; S.accRows[a.acceptance_id] = a;
       const pending = a.status === 'PENDING' || !!(S.boot.workflow.ACTIVE || {})['ACCEPTANCE|' + a.acceptance_id];
-      const canEdit = !pending && ((a.status === 'DRAFT' && canRole('CONTRACT')) || (a.status === 'APPROVED' && S.boot.user.role === 'ADMIN'));
+      const canEdit = !pending && ['DRAFT','APPROVED'].includes(a.status) && canRole('CONTRACT');
       const canSign = canRole('CONTRACT') && !['REJECTED','CANCELLED','VOID'].includes(a.status);
-      return submitBtn('ACCEPTANCE', a) + (N(a.detail_count) ? `<button class="btn sm ghost" onclick="showAcceptanceDetail('${esc(a.acceptance_id)}')">${icon('sheet')} Chi tiết KL</button>` : '') + (canEdit ? `<button class="btn sm ghost" onclick="editAcceptance('${esc(a.acceptance_id)}')">${icon('edit')} Sửa</button>` : '')
+      return submitBtn('ACCEPTANCE', a) + (N(a.detail_count) ? `<button class="btn sm ghost" onclick="showAcceptanceDetail('${esc(a.acceptance_id)}')">${icon('sheet')} Chi tiết KL</button>` : '') + (canEdit && a.status === 'APPROVED' ?
+        `<button class="btn sm ghost" onclick="editAcceptance('${esc(a.acceptance_id)}')" title="Đợt đã duyệt: sửa được khi ghi lý do; Kế toán trưởng được thông báo">${icon('edit')} Sửa (có lý do)</button>` : '') + (canEdit && a.status !== 'APPROVED' ? `<button class="btn sm ghost" onclick="editAcceptance('${esc(a.acceptance_id)}')">${icon('edit')} Sửa</button>` : '')
         + (canSign ? `<button class="btn sm ghost" onclick="uploadSigned('ACCEPTANCE','${esc(a.acceptance_id)}','biên bản nghiệm thu ${esc(a.acceptance_code)}',${a.signed_file_url ? 1 : 0})">${icon('upload')} ${a.signed_file_url ? 'Thay bản ký' : 'Tải bản ký'}</button>` : ''); }}
   ], rows, {empty: 'Chưa có đợt nghiệm thu.'});
 }
@@ -4169,7 +4170,7 @@ function editAcceptance(id) {
   const a = (S.accRows || {})[id]; if (!a) return toast('Không tìm thấy đợt nghiệm thu – tải lại trang.', true);
   const c = L.contract(a.contract_id);
   openForm({title: 'Sửa nghiệm thu – ' + a.acceptance_code, submit: 'Lưu thay đổi', wide: 1,
-    intro: a.status === 'APPROVED' ? 'Đợt đã duyệt: chỉ Quản trị sửa để đính chính, khi chưa có đề nghị thanh toán.' : 'Sửa xong bấm <b>Trình duyệt</b> để gửi Kế toán trưởng.',
+    intro: a.status === 'APPROVED' ? '<b>Đợt đã duyệt</b> (kể cả đã đề nghị / đã thanh toán): sửa được khối lượng chi tiết, <b>bắt buộc ghi lý do</b>. Lũy kế không vượt khối lượng HĐ; giá trị gồm VAT sau khi sửa không thấp hơn số đã đề nghị thanh toán. Lưu Lịch sử sửa và thông báo Kế toán trưởng.' : 'Sửa xong bấm <b>Trình duyệt</b> để gửi Kế toán trưởng.',
     fields: [
       {name:'acceptance_date', label:'Ngày nghiệm thu', type:'date', required:1, value:a.acceptance_date},
       {name:'document_url', label:'Link biên bản (Drive)', value:a.document_url},
@@ -5405,7 +5406,8 @@ function accDetailField(opts) {
       qs('[data-cum]', tr).textContent = Q(N(b.prev_qty) + (isNaN(q) ? 0 : N(q)));
     });
     qs('#adSum', root).innerHTML = `Đợt này: <b>${esc(money(total))}</b>${bad ? ` · <span class="bad">${bad} hạng mục vượt khối lượng còn lại</span>` : ''}`;
-    if (on()) { setMoney(form.elements.value_excl_vat, total); if (!st.vatTouched && form.elements.vat_amount) setMoney(form.elements.vat_amount, Math.round(total * st.rate / 100)); }
+    if (on()) { setMoney(form.elements.value_excl_vat, total);
+      if (!st.vatManual && (!st.vatTouched || st.qtyEdited) && form.elements.vat_amount) setMoney(form.elements.vat_amount, Math.round(total * st.rate / 100)); }
     if (recalc) recalc();
   };
   const draw = () => {
@@ -5433,7 +5435,7 @@ function accDetailField(opts) {
         <td class="num">${rem > 0 ? Q(rem) : '<span class="pill ok">Đủ</span>'}</td><td class="num">${qtyInput('qty', N(b.current_qty) || '', rem <= 0 && !N(b.current_qty) ? 'disabled' : '')}</td>
         <td class="num" data-cum></td><td class="num">${nf0.format(b.unit_price)}</td><td class="num" data-v></td></tr>`; }).join('')}</tbody></table></div>
       <div class="boq-foot"><span id="adSum"></span></div></div>`;
-    qs('tbody', root).addEventListener('input', paint);
+    qs('tbody', root).addEventListener('input', () => { st.qtyEdited = true; paint(); });
     qs('#adQ', root).addEventListener('input', e => { const q = foldTxt(e.target.value.trim()); qsa('tbody tr', root).forEach(tr => tr.hidden = !!q && !tr.dataset.q.includes(q)); });
     const fin = qs('#adFileIn', root);
     qs('#adFile', root).onclick = () => fin.click();
@@ -5457,13 +5459,13 @@ function accDetailField(opts) {
           used.add(i); hit++;
           const tr = qs(`tbody tr[data-i="${i}"]`, root), inp = tr && qs('input', tr);
           if (inp) { inp.disabled = false; inp.value = nfq.format(Math.round(N(q) * 10000) / 10000); tr.classList.add('fix-row'); } });
-        paint();
+        st.qtyEdited = true; paint();
         msg.innerHTML = `Đã điền <b>${hit}</b> hạng mục từ file${rows.colLabel ? ' (cột “' + esc(rows.colLabel) + '”)' : ''}${miss.length ? ` · <span class="bad">${miss.length} dòng không khớp hạng mục HĐ</span>: ${esc(miss.slice(0, 3).join('; '))}${miss.length > 3 ? '…' : ''}` : ''}. Dòng tô xanh là dòng vừa điền – kiểm tra lại trước khi lưu.`;
       } catch (e) { msg.textContent = ''; toast(e.message, true); }
       finally { btn.disabled = false; }
     };
     qs('#adFill', root).onclick = () => { qsa('tbody tr', root).forEach(tr => { const b = st.lines[Number(tr.dataset.i)], rem = N(b.contract_qty) - N(b.prev_qty), inp = qs('input', tr);
-      if (!tr.hidden && rem > 0 && !inp.value) inp.value = nfq.format(Math.round(rem * 10000) / 10000); }); paint(); };
+      if (!tr.hidden && rem > 0 && !inp.value) inp.value = nfq.format(Math.round(rem * 10000) / 10000); }); st.qtyEdited = true; paint(); };
     paint();
   };
   const load = async cid => {
@@ -5479,7 +5481,7 @@ function accDetailField(opts) {
     render: () => '<div class="acc-det" hidden></div>',
     init: (f, rc) => { form = f; recalc = rc; root = qs('.acc-det', f); load(opts.contract(f));
       f.addEventListener('change', e => { if (e.target.name === 'contract_id') { st.vatTouched = false; load(e.target.value); } });
-      f.addEventListener('input', e => { if (e.target.name === 'vat_amount') st.vatTouched = true; }); },
+      f.addEventListener('input', e => { if (e.target.name === 'vat_amount') { st.vatTouched = true; st.vatManual = true; } }); },
     collect: async () => {
       if (!on()) return undefined;
       const out = [];
