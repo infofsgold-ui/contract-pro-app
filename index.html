@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-build="422863f7f2" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="vi" data-build="b933236d99" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Contract Pro</title>
 <meta name="theme-color" content="#efeee7">
@@ -812,6 +812,7 @@ input.f.ro{background:var(--surface-3);color:var(--text-2)}
 .boq-tbl tr.chk-row td{background:var(--warn-soft)}.boq-tbl tr.fix-row td{background:var(--info-soft)}
 .guide-frame{overflow:hidden;padding:0}.guide-frame iframe{display:block;width:100%;height:calc(100vh - 210px);min-height:520px;border:0;border-radius:inherit;background:var(--surface)}
 @media(max-width:760px){.guide-frame iframe{height:calc(100vh - 260px)}}
+.pay-kind{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}.pay-kind .seg{align-self:flex-start;flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -846,7 +847,7 @@ input.f.ro{background:var(--surface-3);color:var(--text-2)}
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts"></div>
 <script>
-window.CMP_BUILD = "422863f7f2";
+window.CMP_BUILD = "b933236d99";
 window.CMP_API_URL = "https://script.google.com/macros/s/AKfycbzIXM_b0CbZELvNOamNOFe6tr680EO6qqebVB4QXlrVix1IrsRdfrxKp_sfOFSerFnB0g/exec";
 window.google = { script: { get run() {
   let ok = function () {}, fail = function () {};
@@ -1656,6 +1657,7 @@ PAGES.contract = async function (id) {
           ${canRole('CONTRACT') && !pendingC && (isOpen || S.boot.user.role === 'ADMIN') ? `<button class="btn ghost" onclick="editContract()">${icon('edit')} Sửa hợp đồng</button>` : ''}
           ${isOpen && canRole('CONTRACT') ? `<button class="btn ghost" onclick="newAppendix('${esc(id)}')">${icon('plus')} Phụ lục</button>` : ''}
           ${isOpen && approvedC && canRole('CONTRACT') ? `<button class="btn ghost" onclick="newAcceptance('${esc(id)}')">${icon('plus')} Nghiệm thu</button>` : ''}
+          ${isOpen && approvedC && canRole('CONTRACT','ACCOUNTANT') ? `<button class="btn ghost" onclick="startAdvanceRequest('${esc(id)}')">${icon('plus')} Tạm ứng</button>` : ''}
           ${isOpen && approvedC && canRole('CONTRACT','ACCOUNTANT') ? `<button class="btn" onclick="newPaymentRequest('${esc(id)}')">${icon('plus')} ${isIn(c.contract_direction) ? 'Lập đề nghị thu' : 'Lập đề nghị thanh toán'}</button>` : ''}
         </div>
       </div>
@@ -1867,7 +1869,7 @@ PAGES.payments = function () {
   const pui = S.ui.payments || (S.ui.payments = {status: '', q: '', dir: ''}), pdir = pui.dir || '';
   const vv = pdir === 'IN' ? 'thu' : pdir === 'OUT' ? 'chi' : 'chi / thu';
   serverListPage({key: 'payments', table: 'PAYMENT_REQUEST', dirs: 1, redraw: () => PAGES.payments(), title: 'Thanh toán – Thu & Chi', desc: '<b>Chi</b>: HĐ đầu ra (trả NCC / thầu phụ). <b>Thu</b>: HĐ đầu vào (CĐT / Tổng thầu trả cho mình). Lập đề nghị → Kế toán trưởng duyệt → Chờ chi → In ĐNTT → Kế toán ghi nhận chi. Thực trả theo đề nghị = giá trị đề nghị − thu hồi tạm ứng − giữ lại bảo hành − khấu trừ khác; số chi thực tế có thể khác đề nghị.',
-    action: canRole('CONTRACT','ACCOUNTANT') ? `<button class="btn ghost" onclick="newPaymentRequest('', 'IN')">${icon('plus')} Lập đề nghị thu</button><button class="btn" onclick="newPaymentRequest('', 'OUT')">${icon('plus')} Lập đề nghị thanh toán</button>` : '',
+    action: canRole('CONTRACT','ACCOUNTANT') ? `<button class="btn ghost" onclick="startAdvanceRequest()">${icon('plus')} Lập đề nghị tạm ứng</button><button class="btn ghost" onclick="newPaymentRequest('', 'IN')">${icon('plus')} Lập đề nghị thu</button><button class="btn" onclick="newPaymentRequest('', 'OUT')">${icon('plus')} Lập đề nghị thanh toán</button>` : '',
     statuses: ['PENDING','APPROVED','PART_PAID','PAID','DRAFT','REJECTED'], labels: {DRAFT: 'Nháp', PENDING: 'Chờ duyệt', APPROVED: 'Chờ ' + vv, PART_PAID: pdir === 'IN' ? 'Thu một phần' : pdir === 'OUT' ? 'Chi một phần' : 'Một phần', PAID: 'Đã ' + vv, REJECTED: 'Từ chối'}, render: r => paymentTable(r, null, false),
     after: `<div class="card" style="margin-top:14px"><div class="card-head"><h2>Giao dịch ${vv} tiền gần đây</h2><small id="txCount"></small></div><div id="txRecent">${skeletonRows(4)}</div></div>`,
     onAfter: async () => {
@@ -3304,7 +3306,11 @@ async function newPaymentRequest(contractId, wantDir, scheduleId, edit) {
         disabled: edit ? 1 : 0,
         hint: edit ? 'Không đổi hợp đồng khi sửa đề nghị' : wantDir ? (isIn(wantDir) ? 'Hợp đồng đầu vào (ký với CĐT / Tổng thầu) đã được duyệt' : 'Hợp đồng đầu ra (ký với NCC / thầu phụ) đã được duyệt') : 'Chỉ hợp đồng đã được duyệt',
         init: f => { setMode(f); if (edit) { setTimeout(() => prefillPaymentForm(f, edit)); qsa('[data-combo="contract_id"] input, [data-combo="contract_id"] button', f).forEach(x => x.disabled = true); } }},
-      {type:'section', label:'Đợt nghiệm thu', hint:'Gộp được nhiều đợt vào một lần thanh toán: bấm "Thêm đợt nghiệm thu". Không chọn đợt nào nếu là tạm ứng.'},
+      ...(edit ? [] : [{type: 'custom', name: '_kind', render: () => `<div class="pay-kind"><span class="muted small">Loại đề nghị</span>
+        <div class="seg"><button type="button" class="on">Thanh toán (theo nghiệm thu / tiến độ)</button><button type="button" id="toAdv">${icon('plus')} Tạm ứng</button></div>
+        <span class="muted small">Tạm ứng: chi trước theo tỷ lệ tạm ứng của HĐ, thu hồi dần ở các lần thanh toán sau.</span></div>`,
+        init: f => { qs('#toAdv', f).onclick = () => { const cid = f.elements.contract_id.value; closeModal(); startAdvanceRequest(cid); }; }}]),
+      {type:'section', label:'Đợt nghiệm thu', hint:'Gộp được nhiều đợt vào một lần thanh toán: bấm "Thêm đợt nghiệm thu".'},
       accRepeater(st),
       {type:'section', label:'Đợt tiến độ HĐ', hint:'Thu / thanh toán theo tiến độ đã ký trong hợp đồng (VD bán căn hộ: đợt ký HĐ, xong móng, bàn giao…) – không cần nghiệm thu.'},
       schedRepeater(st),
@@ -3848,6 +3854,23 @@ function advanceView(d, c, id, canOps) {
       {h:'Đề nghị thanh toán', f:x => `<span class="code">${esc(x.request_code)}</span><div class="sub">${fdate(x.request_date)}</div>`},
       {h:'Số thu hồi', num:1, f:x => M(x.amount)}, {h:'Trạng thái', f:x => payPill(x.status, c.contract_direction)}
     ], a.recoveries || [], {empty: 'Chưa thu hồi khoản nào.'})}`;
+}
+// Lập đề nghị tạm ứng từ bất kỳ đâu (trang Thanh toán, đầu trang HĐ, form ĐNTT): chọn HĐ đã duyệt nếu chưa có,
+// tải hạn mức tạm ứng của HĐ rồi mở form tạm ứng.
+async function startAdvanceRequest(contractId) {
+  if (!contractId) {
+    openForm({title: 'Lập đề nghị tạm ứng', submit: 'Tiếp tục', intro: 'Chọn hợp đồng đã duyệt cần tạm ứng (chi cho NCC / thầu phụ, hoặc nhận ứng trước từ CĐT với HĐ đầu vào).',
+      fields: [{name: 'contract_id', label: 'Hợp đồng', type: 'combo', required: 1, full: 1, placeholder: 'Gõ số HĐ, tên HĐ, đối tác hoặc MST…',
+        options: contractOptions(c => ['ACTIVE','COMPLETED'].includes(c.status))}],
+      onSubmit: async o => { setTimeout(() => startAdvanceRequest(o.contract_id), 0); }});
+    return;
+  }
+  if (!(S.curAdvance && S.curAdvance.contract_id === contractId)) {
+    try { const a = await callApi('advanceSummary', {contract_id: contractId}); const c = L.contract(contractId) || {};
+      S.curAdvance = {contract_id: contractId, code: c.contract_code, a, IN: isIn(c.contract_direction)}; }
+    catch (e) { return toast(e.message, true); }
+  }
+  newAdvanceRequest(contractId);
 }
 function newAdvanceRequest(contractId, edit) {
   const c = L.contract(contractId) || {}, IN = isIn(c.contract_direction), er = edit ? edit.request : null;
@@ -4796,6 +4819,17 @@ function ocrCheckRow(r) {
   if (nice && dig(q2) === dig(q)) return Object.assign({}, r, {qty: q2, cls: 'fix-row', note: 'Đã sửa dấu thập phân khối lượng: ' + nfq.format(q) + ' → ' + nfq.format(q2)});
   return Object.assign({}, r, {cls: 'chk-row', note: 'KL × Đơn giá = ' + nf0.format(Math.round(q * p)) + ' khác Thành tiền đọc được ' + nf0.format(a) + ' – kiểm tra lại số'});
 }
+// Bảng khối lượng nghiệm thu: ưu tiên cột "kỳ này / đợt này" (bảng thường có KL hợp đồng, lũy kế kỳ trước, kỳ này, lũy kế).
+function acceptanceRowsFromWorkbook(X, wb) {
+  let best = null;
+  wb.SheetNames.forEach(n => { const ws = wb.Sheets[n]; if (!ws || !ws['!ref']) return; const inf = estimateSheetInfo(X, ws); if (inf.hi < 0) return;
+    const m = estimateAutoMap(inf, inf.hi), labs = m.labels.map(foldHead);
+    const cur = labs.findIndex(l => /(ky nay|dot nay|lan nay|thuc hien trong ky|nghiem thu ky|kl ky|trong ky)/.test(l) && !/(luy ke|truoc)/.test(l));
+    if (cur >= 0) m.map.qty = [cur];
+    const r = estimateParse(inf, m.map, m.dataStart).rows.filter(x => x.type === 'item'), k = r.filter(x => N(x.qty) > 0).length;
+    if (!best || k > best.k) { best = {k, rows: r}; best.rows.colLabel = cur >= 0 ? m.labels[cur] : (m.map.qty ? m.labels[m.map.qty[0]] : ''); } });
+  return best && best.k ? best.rows : null;
+}
 // Dòng đã đọc (cùng dạng estimateParse) từ workbook bất kỳ: chọn sheet có nhiều hạng mục nhất, ghép cột tự động.
 function bestSheetRows(X, wb) {
   let best = null;
@@ -5348,11 +5382,23 @@ function accDetailField(opts) {
     if (recalc) recalc();
   };
   const draw = () => {
-    root.hidden = !on(); setValueMode();
-    if (!on()) return;
+    const note = !on() && st.cid && !opts.acceptanceId; // chỉ nhắc khi lập đợt mới
+    root.hidden = !on() && !note; setValueMode();
+    if (!on()) {
+      if (!note) { root.innerHTML = ''; return; }
+      const c = L.contract(st.cid) || {};
+      root.innerHTML = `<div class="imp-msg">${icon('alert')}<span>Hợp đồng <b>${esc(c.contract_code || '')}</b> chưa có <b>hạng mục theo dự toán</b> → nghiệm thu đang nhập <b>tổng giá trị</b>.
+        Để nghiệm thu chi tiết từng hạng mục: mở hợp đồng › tab <b>Hạng mục</b> › <i>Nhập hạng mục theo dự toán</i> (hoặc <i>Nhập từ file</i>), rồi lập lại đợt nghiệm thu.
+        ${canRole('CONTRACT') ? `<button type="button" class="btn sm ghost" id="adGoBoq" style="margin-left:6px">${icon('upr')} Mở tab Hạng mục</button>` : ''}</span></div>`;
+      const g = qs('#adGoBoq', root); if (g) g.onclick = () => { closeModal(); S.ui.contract = {tab: 'boq', id: st.cid}; go('contract', st.cid); };
+      return;
+    }
     root.innerHTML = `<div class="form-section">Khối lượng nghiệm thu theo hạng mục<small>Hợp đồng có hạng mục theo dự toán: nhập khối lượng kỳ này; lũy kế (kể cả đợt nháp / chờ duyệt) không vượt khối lượng hợp đồng.</small></div>
       <div class="boq-ed"><div class="boq-pick"><label class="search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="adQ" placeholder="Lọc hạng mục…" autocomplete="off"></label>
+        <button type="button" class="btn sm ghost" id="adFile" title="Bảng khối lượng nghiệm thu: Excel, PDF hoặc ảnh – tự điền KL kỳ này theo hạng mục">${icon('upload')} Nhập KL từ file</button>
+        <input type="file" id="adFileIn" accept=".xlsx,.xls,.xlsm,.xlsb,.csv,.pdf,application/pdf,image/*" multiple hidden>
         <button type="button" class="btn sm ghost" id="adFill" title="Điền toàn bộ khối lượng còn lại">Điền KL còn lại</button></div>
+      <div class="muted small" id="adFileMsg"></div>
       <div class="table-wrap boq-tbl"><table><thead><tr><th>Hạng mục</th><th class="num">KL HĐ</th><th class="num">Đã NT trước</th><th class="num">Còn lại</th><th class="num">KL kỳ này</th><th class="num">Lũy kế</th><th class="num">Đơn giá</th><th class="num">Thành tiền</th></tr></thead>
       <tbody>${st.lines.map((b, i) => { const rem = N(b.contract_qty) - N(b.prev_qty);
         return `<tr data-i="${i}" data-q="${esc(foldTxt(b.item_code + ' ' + b.item_name))}"><td>${esc(b.item_name)}<div class="sub"><span class="code">${esc(b.item_code || '')}</span> · ${esc(b.unit)}</div></td>
@@ -5362,6 +5408,33 @@ function accDetailField(opts) {
       <div class="boq-foot"><span id="adSum"></span></div></div>`;
     qs('tbody', root).addEventListener('input', paint);
     qs('#adQ', root).addEventListener('input', e => { const q = foldTxt(e.target.value.trim()); qsa('tbody tr', root).forEach(tr => tr.hidden = !!q && !tr.dataset.q.includes(q)); });
+    const fin = qs('#adFileIn', root);
+    qs('#adFile', root).onclick = () => fin.click();
+    fin.onchange = async () => {
+      const files = Array.from(fin.files); fin.value = ''; if (!files.length) return;
+      const msg = qs('#adFileMsg', root), btn = qs('#adFile', root); btn.disabled = true;
+      try {
+        let X, wb; const xls = files.find(isXlsFile);
+        if (xls) { msg.textContent = 'Đang đọc ' + xls.name + '…'; X = await loadXlsx(); wb = X.read(await xls.arrayBuffer(), {type: 'array'}); }
+        else { const r = await ocrFilesToWorkbook(files, t => { msg.textContent = t; }); X = r.X; wb = r.wb; }
+        const rows = acceptanceRowsFromWorkbook(X, wb);
+        if (!rows) throw new Error('Không tìm thấy bảng khối lượng (cần cột Nội dung, Đơn vị, Khối lượng) trong tài liệu.');
+        // Khớp với hạng mục HĐ: mã hiệu + nội dung → nội dung + đơn vị → mã hiệu + đơn vị.
+        const F = v => foldTxt(v).replace(/\s+/g, ' ').trim(), by = {}, put = (k, i) => { (by[k] = by[k] || []).push(i); };
+        st.lines.forEach((b, i) => { put('cn|' + F(b.item_code) + '|' + F(b.item_name), i); put('nu|' + F(b.item_name) + '|' + F(b.unit), i); if (b.item_code) put('cu|' + F(b.item_code) + '|' + F(b.unit), i); });
+        const used = new Set(); let hit = 0, miss = [];
+        rows.forEach(r => { const q = r.qty; if (q === '' || q == null || !(N(q) > 0)) return;
+          const keys = ['cn|' + F(r.item_code) + '|' + F(r.item_name), 'nu|' + F(r.item_name) + '|' + F(r.unit)]; if (r.item_code) keys.push('cu|' + F(r.item_code) + '|' + F(r.unit));
+          let i = -1; for (const k of keys) { i = (by[k] || []).find(x => !used.has(x)); if (i != null && i >= 0) break; i = -1; }
+          if (i < 0) { miss.push(r.item_name); return; }
+          used.add(i); hit++;
+          const tr = qs(`tbody tr[data-i="${i}"]`, root), inp = tr && qs('input', tr);
+          if (inp) { inp.disabled = false; inp.value = nfq.format(Math.round(N(q) * 10000) / 10000); tr.classList.add('fix-row'); } });
+        paint();
+        msg.innerHTML = `Đã điền <b>${hit}</b> hạng mục từ file${rows.colLabel ? ' (cột “' + esc(rows.colLabel) + '”)' : ''}${miss.length ? ` · <span class="bad">${miss.length} dòng không khớp hạng mục HĐ</span>: ${esc(miss.slice(0, 3).join('; '))}${miss.length > 3 ? '…' : ''}` : ''}. Dòng tô xanh là dòng vừa điền – kiểm tra lại trước khi lưu.`;
+      } catch (e) { msg.textContent = ''; toast(e.message, true); }
+      finally { btn.disabled = false; }
+    };
     qs('#adFill', root).onclick = () => { qsa('tbody tr', root).forEach(tr => { const b = st.lines[Number(tr.dataset.i)], rem = N(b.contract_qty) - N(b.prev_qty), inp = qs('input', tr);
       if (!tr.hidden && rem > 0 && !inp.value) inp.value = nfq.format(Math.round(rem * 10000) / 10000); }); paint(); };
     paint();
