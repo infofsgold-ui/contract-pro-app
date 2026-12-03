@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-build="95a263c6a2" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="vi" data-build="9839abbf92" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Contract Pro</title>
 <meta name="theme-color" content="#efeee7">
@@ -847,7 +847,7 @@ input.f.ro{background:var(--surface-3);color:var(--text-2)}
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts"></div>
 <script>
-window.CMP_BUILD = "95a263c6a2";
+window.CMP_BUILD = "9839abbf92";
 window.CMP_API_URL = "https://script.google.com/macros/s/AKfycbzIXM_b0CbZELvNOamNOFe6tr680EO6qqebVB4QXlrVix1IrsRdfrxKp_sfOFSerFnB0g/exec";
 window.google = { script: { get run() {
   let ok = function () {}, fail = function () {};
@@ -1729,6 +1729,8 @@ PAGES.contract = async function (id) {
   const drawTab = () => { qs('#tabBody').innerHTML = body[ui.tab](); qsa('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === ui.tab)); };
   qsa('#tabs button').forEach(b => b.onclick = () => { ui.tab = b.dataset.t; drawTab(); });
   drawTab();
+  // Từ form nghiệm thu bấm "Phân bổ ngay" → mở luôn form sửa hạng mục (có cột KL đã NT trước).
+  if (ui.openBoqEdit) { ui.openBoqEdit = false; if (canRole('CONTRACT') && !pendingC) setTimeout(editBoq, 0); }
 };
 
 /* ---------- Bảng nghiệp vụ dùng lại ---------- */
@@ -5423,6 +5425,9 @@ function accDetailField(opts) {
       return;
     }
     root.innerHTML = `<div class="form-section">Khối lượng nghiệm thu theo hạng mục<small>Hợp đồng có hạng mục theo dự toán: nhập khối lượng kỳ này; lũy kế (kể cả đợt nháp / chờ duyệt) không vượt khối lượng hợp đồng.</small></div>
+      ${st.unalloc > 1000 ? `<div class="imp-msg bad" style="margin-bottom:8px">${icon('alert')}<span><b>Cột “Đã NT trước” chưa gồm ${esc(money(st.unalloc))}</b> đã nghiệm thu bằng <b>tổng tiền</b> (các đợt lập trước khi HĐ có hạng mục, tổng ${esc(money(st.legacy))}).
+        Hãy phân bổ phần này vào <b>KL đã NT trước</b> của từng hạng mục, nếu không khối lượng còn lại sẽ bị tính thừa và đợt này có thể vượt giá trị HĐ.
+        ${canRole('CONTRACT') ? `<button type="button" class="btn sm" id="adAlloc" style="margin-left:6px">${icon('edit')} Phân bổ ngay</button>` : ''}</span></div>` : ''}
       <div class="boq-ed"><div class="boq-pick"><label class="search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="adQ" placeholder="Lọc hạng mục…" autocomplete="off"></label>
         <button type="button" class="btn sm ghost" id="adFile" title="Bảng khối lượng nghiệm thu: Excel, PDF hoặc ảnh – tự điền KL kỳ này theo hạng mục">${icon('upload')} Nhập KL từ file</button>
         <input type="file" id="adFileIn" accept=".xlsx,.xls,.xlsm,.xlsb,.csv,.pdf,application/pdf,image/*" multiple hidden>
@@ -5436,6 +5441,7 @@ function accDetailField(opts) {
         <td class="num" data-cum></td><td class="num">${nf0.format(b.unit_price)}</td><td class="num" data-v></td></tr>`; }).join('')}</tbody></table></div>
       <div class="boq-foot"><span id="adSum"></span></div></div>`;
     qs('tbody', root).addEventListener('input', () => { st.qtyEdited = true; paint(); });
+    const al = qs('#adAlloc', root); if (al) al.onclick = () => { closeModal(); S.ui.contract = {tab: 'boq', id: st.cid, openBoqEdit: true}; go('contract', st.cid); };
     qs('#adQ', root).addEventListener('input', e => { const q = foldTxt(e.target.value.trim()); qsa('tbody tr', root).forEach(tr => tr.hidden = !!q && !tr.dataset.q.includes(q)); });
     const fin = qs('#adFileIn', root);
     qs('#adFile', root).onclick = () => fin.click();
@@ -5474,7 +5480,7 @@ function accDetailField(opts) {
     try {
       const r = await callApi('acceptanceBoq', {contract_id: cid, acceptance_id: opts.acceptanceId || ''});
       if (st.cid !== cid || !root.isConnected) return;
-      st.lines = r.lines || []; st.rate = N(r.vat_rate); draw();
+      st.lines = r.lines || []; st.rate = N(r.vat_rate); st.unalloc = N(r.unallocated); st.legacy = N(r.legacy_value); draw();
     } catch (e) { toast(e.message, true); }
   };
   return {type: 'custom', name: 'details',
