@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-build="5776115b4e" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="vi" data-build="f75d9bf5eb" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Contract Pro</title>
 <meta name="theme-color" content="#efeee7">
@@ -815,6 +815,7 @@ input.f.ro{background:var(--surface-3);color:var(--text-2)}
 /* Biểu tượng trong nút chọn / liên kết file: luôn cỡ chữ, không giãn theo khung */
 .seg button{display:inline-flex;align-items:center;gap:5px}.seg button svg{width:14px;height:14px;flex:none}
 .file-link svg{flex:none}
+.row-acts{display:contents}
 .pay-kind{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}.pay-kind .seg{align-self:flex-start;flex-wrap:wrap}
 </style>
 </head>
@@ -850,7 +851,7 @@ input.f.ro{background:var(--surface-3);color:var(--text-2)}
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts"></div>
 <script>
-window.CMP_BUILD = "5776115b4e";
+window.CMP_BUILD = "f75d9bf5eb";
 window.CMP_API_URL = "https://script.google.com/macros/s/AKfycbzIXM_b0CbZELvNOamNOFe6tr680EO6qqebVB4QXlrVix1IrsRdfrxKp_sfOFSerFnB0g/exec";
 window.google = { script: { get run() {
   let ok = function () {}, fail = function () {};
@@ -1386,12 +1387,19 @@ function refresh(msg) {
   S.cache = {}; MEM.clear();
   const my = ++REFRESH_SEQ, page = S.page, param = S.param;
   setSyncing(true);
+  // Trang tự tải số liệu riêng (danh sách, chi tiết HĐ, báo cáo…): vẽ lại NGAY, song song với tải số liệu nền,
+  // không chờ nối tiếp (mỗi lần gọi máy chủ mất ~2–4 s). Trang vẽ từ số liệu nền (Tổng quan, Chờ duyệt, Hợp đồng)
+  // thì vẽ lại khi số liệu nền về.
+  const fromBoot = p => ['dashboard','approvals','contracts'].includes(p || 'dashboard');
+  const early = S.boot && page && !fromBoot(page);
+  if (early) go(page, param);
   const job = Promise.all([callApi('bootCore'), callApi('bootData')]).then(([core, data]) => {
     if (my !== REFRESH_SEQ || !S.boot) return;
     applyCore(core); applyData(data); S.cache = {};
     renderChrome(); applyLogo();
-    // Vẽ lại trang đang xem (nếu người dùng đã chuyển trang thì vẽ trang mới của họ).
-    go(S.page || page, S.page ? S.param : param);
+    // Vẽ lại trang đang xem nếu chưa vẽ ở trên (hoặc người dùng đã chuyển sang trang vẽ từ số liệu nền).
+    const cur = S.page || page;
+    if (!(early && cur === page && S.param === param) || fromBoot(cur)) go(cur, S.page ? S.param : param);
   }).catch(e => { if (my === REFRESH_SEQ && e.code !== 'AUTH') toast('Chưa tải lại được số liệu: ' + e.message, true); })
     .finally(() => { if (my === REFRESH_SEQ) setSyncing(false); });
   // Trả về ngay: các nơi đang "await refresh()" (đóng hộp thoại…) không phải chờ tải lại.
@@ -1798,7 +1806,7 @@ function payActions(p, dir, paid) {
 }
 async function assignPaymentUi(p, auto) {
   let d;
-  try { d = await callApi('paymentAssignees', {payment_request_id: p.id}); } catch (e) { toast(e.message, true); return; }
+  try { d = await memOrCall('paymentAssignees', {payment_request_id: p.id}); } catch (e) { toast(e.message, true); return; }
   const IN = isIn(d.direction || p.dir), v = IN ? 'thu' : 'chi';
   if (auto && (IN || d.current)) return;
   p = Object.assign({}, p, {target: N(d.target), paid: N(d.paid)});
@@ -1842,7 +1850,7 @@ function paymentTable(rows, tx, inContract, ctxDir) {
         + (li ? `<div class="sub" title="Tạm tính: số còn phải trả × lãi suất × ${li.days} ngày (đã trừ ${li.grace} ngày ân hạn)">${li.amount ? 'Lãi tạm tính ' + moneyShort(li.amount) : 'Trong thời gian ân hạn'}</div>` : ''); }},
     {h:'Trạng thái', f:p => { const l = p.status === 'DRAFT' && ((S.boot.workflow || {}).LAST || {})['PAYMENT_REQUEST|' + p.payment_request_id];
       return l ? `<span class="pill ${l.d === 'REJECTED' ? 'bad' : 'warn'}" title="${esc(l.by + (l.c ? ': ' + l.c : ''))}">${l.d === 'REJECTED' ? 'Bị từ chối' : 'Bị trả lại'}</span><div class="sub">${esc(l.by)}${l.c ? ' – ' + esc(l.c) : ''}</div>` : payPill(p.status, dOf(p)) + assignSub(p, dOf(p)); }},
-    {h:'', f:p => (p.status === 'DRAFT' && !((S.boot.workflow || {}).ACTIVE || {})['PAYMENT_REQUEST|' + p.payment_request_id] && (sameMail(p.requester_email) || S.boot.user.role === 'ADMIN') ? `<button class="btn sm ${((S.boot.workflow || {}).LAST || {})['PAYMENT_REQUEST|' + p.payment_request_id] ? '' : 'ghost'}" onclick="editPaymentRequest('${esc(p.payment_request_id)}')">${icon('edit')} Sửa</button>` : '') + submitBtn('PAYMENT_REQUEST', p) + `<button class="btn sm ghost" onclick="go('paymentPrint','${esc(p.payment_request_id)}')">${icon('file')} In ĐNTT</button>` + `<button class="btn sm ghost" title="Mở báo cáo dòng tiền tổng kèm đề nghị này để in" onclick="printWithCashflow('${esc(p.payment_request_id)}','${esc(p.contract_id)}')">${icon('chart')} In kèm dòng tiền</button>` + (paidOf(p) > 0 ? `<button class="btn sm ghost" title="Xem các đợt đã ${isIn(dOf(p)) ? 'thu' : 'chi'}" onclick="paymentHistory('${esc(p.payment_request_id)}')">${icon('clock')} Các đợt</button>` : '') + payActions(p, dOf(p), paidOf(p))}
+    {h:'', f:p => `<span class="row-acts" data-prefetch-pr="${esc(p.payment_request_id)}">` + (p.status === 'DRAFT' && !((S.boot.workflow || {}).ACTIVE || {})['PAYMENT_REQUEST|' + p.payment_request_id] && (sameMail(p.requester_email) || S.boot.user.role === 'ADMIN') ? `<button class="btn sm ${((S.boot.workflow || {}).LAST || {})['PAYMENT_REQUEST|' + p.payment_request_id] ? '' : 'ghost'}" onclick="editPaymentRequest('${esc(p.payment_request_id)}')">${icon('edit')} Sửa</button>` : '') + submitBtn('PAYMENT_REQUEST', p) + `<button class="btn sm ghost" onclick="go('paymentPrint','${esc(p.payment_request_id)}')">${icon('file')} In ĐNTT</button>` + `<button class="btn sm ghost" title="Mở báo cáo dòng tiền tổng kèm đề nghị này để in" onclick="printWithCashflow('${esc(p.payment_request_id)}','${esc(p.contract_id)}')">${icon('chart')} In kèm dòng tiền</button>` + (paidOf(p) > 0 ? `<button class="btn sm ghost" title="Xem các đợt đã ${isIn(dOf(p)) ? 'thu' : 'chi'}" onclick="paymentHistory('${esc(p.payment_request_id)}')">${icon('clock')} Các đợt</button>` : '') + payActions(p, dOf(p), paidOf(p)) + '</span>'}
   ], rows, {empty: 'Chưa có đề nghị thanh toán.'});
 }
 function txTable(tx, reqs) {
@@ -3482,9 +3490,21 @@ function payHistHtml(h, v, withVoid) {
       .concat(withVoid ? [{h:'', f:t => canVoidTx(t) ? `<button type="button" class="btn sm ghost" data-void="${esc(t.transaction_id)}" title="Hủy đợt ghi nhầm (ghi lý do)">${icon('x')} Hủy</button>` : ''}] : []), rows, {empty: 'Chưa có đợt ' + v + ' nào.'});
 }
 // Xem các đợt đã thu / chi (mọi vai trò trong phạm vi); Kế toán bấm "Ghi nhận thêm" để nhập tiếp.
+// Đọc nhanh cho form: có sẵn trong bộ nhớ trình duyệt (đã tải trước khi rê chuột) thì mở ngay, không chờ máy chủ.
+// Bộ nhớ này bị xóa sau mỗi lần lưu (refresh), máy chủ vẫn kiểm tra lại khi ghi.
+async function memOrCall(action, payload) {
+  const hit = MEM.get(memKey(action, payload)); if (hit) return hit.d;
+  const d = await callApi(action, payload); memPut(memKey(action, payload), d); return d;
+}
+// Rê chuột / chạm vào nút thao tác của đề nghị → tải sẵn các đợt đã chi (và danh sách người giao việc cho KTT).
+document.addEventListener('pointerover', e => {
+  const b = e.target.closest && e.target.closest('[data-prefetch-pr]'); if (!b) return;
+  const id = b.dataset.prefetchPr; prefetch('paymentTransactions', {payment_request_id: id});
+  if (canRole('CHIEF_ACCOUNTANT')) prefetch('paymentAssignees', {payment_request_id: id});
+}, {passive: true});
 async function paymentHistory(id) {
   let h;
-  try { h = await callApi('paymentTransactions', {payment_request_id: id}); } catch (e) { toast(e.message, true); return; }
+  try { h = await memOrCall('paymentTransactions', {payment_request_id: id}); } catch (e) { toast(e.message, true); return; }
   const v = isIn(h.direction) ? 'thu' : 'chi';
   const payer = role() === 'ADMIN' || sameMail(h.assignee_email) || (!h.assignee_email && isIn(h.direction));
   const can = canRole('ACCOUNTANT') && payer && (['APPROVED','PART_PAID'].includes(h.status) || (h.status === 'PAID' && h.remaining >= 1));
@@ -3514,7 +3534,7 @@ function voidTxUi(h, t, v) {
 // Form hiện các đợt đã ghi, cho nhập một hoặc nhiều đợt mới; đủ số đề nghị thì hồ sơ tự chuyển Đã chi / Đã thu.
 async function recordPayment(p) {
   let h;
-  try { h = await callApi('paymentTransactions', {payment_request_id: p.id}); } catch (e) { toast(e.message, true); return; }
+  try { h = await memOrCall('paymentTransactions', {payment_request_id: p.id}); } catch (e) { toast(e.message, true); return; }
   const IN = isIn(h.direction || p.dir || dirOfC(p.contract_id)), v = IN ? 'thu' : 'chi', V = IN ? 'Thu' : 'Chi';
   const payer = bankAccount((L.contract(h.contract_id) || {}).payer_account_id);
   const target = N(h.target), paidBefore = N(h.paid), nBefore = (h.transactions || []).length;
