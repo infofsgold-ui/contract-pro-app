@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-build="f75d9bf5eb" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="vi" data-build="ef318ce49b" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Contract Pro</title>
 <meta name="theme-color" content="#efeee7">
@@ -816,6 +816,7 @@ input.f.ro{background:var(--surface-3);color:var(--text-2)}
 .seg button{display:inline-flex;align-items:center;gap:5px}.seg button svg{width:14px;height:14px;flex:none}
 .file-link svg{flex:none}
 .row-acts{display:contents}
+.card-note{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);font-size:13px;line-height:1.5}
 .pay-kind{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}.pay-kind .seg{align-self:flex-start;flex-wrap:wrap}
 </style>
 </head>
@@ -851,7 +852,7 @@ input.f.ro{background:var(--surface-3);color:var(--text-2)}
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts"></div>
 <script>
-window.CMP_BUILD = "f75d9bf5eb";
+window.CMP_BUILD = "ef318ce49b";
 window.CMP_API_URL = "https://script.google.com/macros/s/AKfycbzIXM_b0CbZELvNOamNOFe6tr680EO6qqebVB4QXlrVix1IrsRdfrxKp_sfOFSerFnB0g/exec";
 window.google = { script: { get run() {
   let ok = function () {}, fail = function () {};
@@ -1699,8 +1700,8 @@ PAGES.contract = async function (id) {
         <div>Giá trị gốc trước VAT<b>${money(c.original_value_excl_vat)}</b></div>
         <div>VAT<b>${nf1.format(N(c.vat_rate))}% · ${money(c.original_vat_amount)}</b></div>
         <div>Phụ lục đã duyệt<b>${money(cv - N(c.original_value_excl_vat))}</b></div>
-        <div>Tạm ứng<b>${nf1.format(N(c.advance_rate))}%</b></div>
-        <div>Giữ lại bảo hành<b>${nf1.format(N(c.retention_rate))}% · ${N(c.warranty_months)} tháng</b></div>
+        <div>Tạm ứng<b>${nf1.format(N(c.advance_rate))}%${N(c.advance_rate) ? ` · thu hồi ${nf1.format(advRateOf(c))}%/đợt` : ''}</b></div>
+        <div>Giữ lại bảo hành<b>${nf1.format(N(c.retention_rate))}% · ${N(c.warranty_months)} tháng</b><span class="muted small">${c.completion_date ? 'Bảo hành từ ' + fdate(c.completion_date) + ' (' + (COMPLETION_LABEL[c.completion_type] || '').toLowerCase() + ')' : 'Bắt đầu khi ' + (COMPLETION_LABEL[completionTypeOfC(c)] || 'quyết toán / bàn giao').toLowerCase()}</span></div>
         <div>Hồ sơ thanh toán (theo đề nghị)<b>${money(approvedReq)}</b></div>
         <div>Lãi quá hạn<b>${esc(lateInterestText(c))}</b></div>
         <div>Tài khoản thanh toán<b>${c.payer_account ? esc(bankLabel(c.payer_account)) + (c.payer_account.status !== 'ACTIVE' ? ' <span class="pill neu">Ngừng dùng</span>' : '') : 'Chưa chọn'}</b></div>
@@ -1724,7 +1725,7 @@ PAGES.contract = async function (id) {
     proposal: () => `${isOpen && canRole('CONTRACT') ? `<div class="toolbar"><button class="btn sm" onclick="newProposal('${esc(id)}')">${icon('plus')} Thêm tờ trình</button></div>` : ''}` + proposalTable(d.proposals || []),
     edits: () => editLogTable(d.edit_logs || []),
     guarantee: () => `${isOpen && canRole('CONTRACT') ? `<div class="toolbar"><button class="btn sm" onclick="newGuarantee('${esc(id)}')">${icon('plus')} Thêm bảo lãnh</button></div>` : ''}` + guaranteeTable(d.guarantees || [], c),
-    warranty: () => `${isOpen && canRole('CONTRACT') ? `<div class="toolbar"><button class="btn sm" onclick="newWarranty('${esc(id)}')">${icon('plus')} Thêm nghĩa vụ bảo hành</button></div>` : ''}` +
+    warranty: () => completionCard(c, id) +
       warrantyTable(d.warranties, true) + `<div class="sub-title">Giải tỏa tiền giữ lại</div>` + releaseTable(d.releases, d.warranties),
     approval: () => table([
       {h:'Thời điểm', f:a => fdate(a.decision_at || a.created_at) + `<div class="sub">${esc(String(a.decision_at || a.created_at).substring(11, 16))}</div>`},
@@ -1973,7 +1974,7 @@ PAGES.approvals = function () {
       CONTRACT: [['Tên hợp đồng', esc(r.contract_name)], ['Nhà cung cấp', esc(L.supplier(r.supplier_id))], ['Dự án', esc(L.project(r.project_id))], ['Giá trị trước VAT', money(r.original_value_excl_vat)], ['VAT', nf1.format(N(r.vat_rate)) + '%'], ['Tạm ứng / giữ lại', nf1.format(N(r.advance_rate)) + '% / ' + nf1.format(N(r.retention_rate)) + '%'], ['Người lập', esc(r.created_by)]],
       CONTRACT_APPENDIX: [['Số phụ lục', esc(r.appendix_code)], ['Ngày', fdate(r.appendix_date)], ['Giá trị thay đổi', money(r.value_change_excl_vat)], ['Lý do', esc(r.reason)]],
       ACCEPTANCE: [['Kỳ nghiệm thu', fdate(r.period_from) + ' → ' + fdate(r.period_to)], ['Ngày nghiệm thu', fdate(r.acceptance_date)], ['Giá trị trước VAT', money(r.value_excl_vat)], ['VAT', money(r.vat_amount)], ['Gồm VAT', money(r.value_incl_vat)]],
-      PAYMENT_REQUEST: [['Ngày đề nghị', fdate(r.request_date)], ['Hạn thanh toán', fdate(r.due_date)], ['Giá trị đề nghị', money(r.gross_amount)], ['Thu hồi tạm ứng', '− ' + money(r.advance_recovery)], ['Giữ lại bảo hành', '− ' + money(r.retention_amount)], ['Khấu trừ khác', '− ' + money(r.other_deduction)], ['<b>Thực trả</b>', '<b>' + money(r.net_payable) + '</b>'], ['Người lập', esc(r.requester_email)]],
+      PAYMENT_REQUEST: [['Ngày đề nghị', fdate(r.request_date)], ['Hạn thanh toán', fdate(r.due_date)], ['Giá trị đề nghị', money(r.gross_amount)], ['Thu hồi tạm ứng' + (N(r.advance_recovery) && N(r.gross_amount) ? ' (' + nf1.format(N(r.advance_recovery) / N(r.gross_amount) * 100) + '%)' : ''), '− ' + money(r.advance_recovery)], ['Giữ lại bảo hành', '− ' + money(r.retention_amount)], ['Khấu trừ khác', '− ' + money(r.other_deduction)], ['<b>Thực trả</b>', '<b>' + money(r.net_payable) + '</b>'], ['Người lập', esc(r.requester_email)]],
       WARRANTY_RELEASE: [['Ngày đề nghị', fdate(r.request_date)], ['Số tiền giải tỏa', money(r.amount)]]
     }[a.entity_type] || [];
     qs('#idt').innerHTML = `<div class="muted small">${esc(ENTITY[a.entity_type] || a.entity_type)}</div>
@@ -2932,6 +2933,7 @@ function newContract(rec) {
       {name:'effective_date', label:'Ngày hiệu lực', type:'date'},
       {name:'planned_end_date', label:'Ngày kết thúc dự kiến', type:'date'},
       {name:'advance_rate', label:'Tỷ lệ tạm ứng (%)', type:'number', value:0, min:0, max:100},
+      {name:'advance_recovery_rate', label:'Thu hồi tạm ứng mỗi đợt thanh toán (%)', type:'number', min:0, max:100, step:'any', hint:'% trên giá trị mỗi đợt thanh toán. Để trống = bằng tỷ lệ tạm ứng'},
       {name:'retention_rate', label:'Tỷ lệ giữ lại bảo hành (%)', type:'number', value:5, min:0, max:100},
       {name:'warranty_months', label:'Thời gian bảo hành (tháng)', type:'number', value:12, min:0},
       {name:'contract_manager_email', label:'Email nhân viên QLHĐ', type:'email', required:1, value:S.boot.user.email},
@@ -3320,7 +3322,7 @@ async function newPaymentRequest(contractId, wantDir, scheduleId, edit) {
     if (changedSet && has) {
       const c = L.contract(F.contract_id.value) || {};
       if (!F.retention_amount.dataset.manual) setMoney(F.retention_amount, Math.round(total * N(c.retention_rate) / 100));
-      if (!F.advance_recovery.dataset.manual) setMoney(F.advance_recovery, Math.min(N((st.adv || {}).balance), Math.round(total * N(c.advance_rate) / 100)));
+      if (!F.advance_recovery.dataset.manual) setMoney(F.advance_recovery, advAuto(st, total, F.advance_recovery_rate ? F.advance_recovery_rate.value : advRateOf(c)));
       if (!st.edit) previewCode(st.form, 'request_code', F.contract_id.value, rows.length ? rows[0].acceptance_id : '');
     }
     if (changedSet && !has && !st.edit) previewCode(st.form, 'request_code', F.contract_id.value, '');
@@ -3333,6 +3335,7 @@ async function newPaymentRequest(contractId, wantDir, scheduleId, edit) {
     qs('#accNote', st.form).textContent = 'Đang tải các đợt nghiệm thu / tiến độ…';
     try { [st.rem, st.srem, st.adv] = await Promise.all([callApi('acceptanceRemain', {contract_id: cid}), callApi('scheduleRemain', {contract_id: cid}), callApi('advanceSummary', {contract_id: cid})]); } catch (e) { toast(e.message, true); }
     if (!st.form.isConnected || st.form.elements.contract_id.value !== cid) return;
+    if (!edit && st.form.elements.advance_recovery_rate) st.form.elements.advance_recovery_rate.value = N((st.adv || {}).balance) > 0 ? advRateOf(L.contract(cid) || {}) : 0;
     if (edit) {
       // Đang sửa: phần của chính đề nghị này được cộng trả lại vào "còn lại" rồi vẽ lại đúng các đợt đã chọn.
       (edit.acceptances || []).forEach(x => { const a = st.rem.find(r => r.acceptance_id === x.acceptance_id);
@@ -3388,6 +3391,12 @@ async function newPaymentRequest(contractId, wantDir, scheduleId, edit) {
       {name:'description', label:'Nội dung thanh toán', type:'textarea', full:1, hint:'VD: Thanh toán tiền nước sinh hoạt từ 17/10 đến 17/11/2026 – DA Bavella Green Park'},
       {type:'section', label:'Đề nghị thanh toán'},
       {name:'gross_amount', label:'Giá trị đề nghị gồm VAT (₫)', type:'money', required:1, min:0},
+      {name:'advance_recovery_rate', label:'Tỷ lệ thu hồi tạm ứng đợt này (%)', type:'number', value:0, min:0, max:100, step:'any', hint:'Số thu hồi = % × giá trị đề nghị, không vượt số tạm ứng chưa thu hồi',
+        // Chạy trước khi tính lại (pha capture): sửa số tiền thu hồi → giữ số đó, tính lại %; sửa % → tính lại số tiền.
+        init: form => form.addEventListener('input', e => { const F = form.elements, n = e.target.name;
+          if (n === 'advance_recovery') { F.advance_recovery.dataset.manual = '1'; const g = parseMoney(F.gross_amount.value);
+            F.advance_recovery_rate.value = g > 0 ? Math.round(parseMoney(F.advance_recovery.value) / g * 10000) / 100 : 0; }
+          if (n === 'advance_recovery_rate') delete F.advance_recovery.dataset.manual; }, true)},
       {name:'advance_recovery', label:'Thu hồi tạm ứng (₫)', type:'money', value:0, min:0}, {name:'retention_amount', label:'Giữ lại bảo hành (₫)', type:'money', value:0, min:0},
       {name:'other_deduction', label:'Khấu trừ khác (₫)', type:'money', value:0, min:0},
       {type:'section', label:'Hóa đơn kèm theo (bảng kê chi tiết)', hint:'Nhập hóa đơn của đợt thanh toán – tổng hóa đơn tự điền vào Giá trị đề nghị nếu bạn chưa sửa ô đó'},
@@ -3401,7 +3410,10 @@ async function newPaymentRequest(contractId, wantDir, scheduleId, edit) {
       {name:'receive_account_id', label:'Tài khoản nhận tiền (của pháp nhân)', type:'select', full:1, options: [], hint:'CĐT / Tổng thầu chuyển tiền vào tài khoản này – in trên Giấy đề nghị'},
       {name:'document_url', label:'Link hồ sơ (Drive)', full:1},
     ],
-    calc: o => { const net = netOf(o), paidNow = o.paid_now === '1', hasActual = String(o.actual_paid_amount ?? '').trim() !== '', actual = hasActual ? N(o.actual_paid_amount) : net, diff = paidNow ? actual - net : 0;
+    calc: o => { { const F = st.form && st.form.elements;
+        if (F && F.advance_recovery_rate && !F.advance_recovery.dataset.manual) { const want = advAuto(st, o.gross_amount, o.advance_recovery_rate);
+          if (N(o.advance_recovery) !== want) { setMoney(F.advance_recovery, want); o.advance_recovery = want; } } }
+      const net = netOf(o), paidNow = o.paid_now === '1', hasActual = String(o.actual_paid_amount ?? '').trim() !== '', actual = hasActual ? N(o.actual_paid_amount) : net, diff = paidNow ? actual - net : 0;
       const advBal = st.adv ? N(st.adv.balance) : null;
       return lineCalc([['Giá trị đề nghị', money(o.gross_amount)], ['− Thu hồi tạm ứng' + (advBal != null ? ` <span class="muted small">(tạm ứng chưa thu hồi ${moneyShort(advBal)})</span>` : ''), money(o.advance_recovery), advBal != null && N(o.advance_recovery) > advBal + 0.5 ? 'warn' : ''], ['− Giữ lại bảo hành', money(o.retention_amount)], ['− Khấu trừ khác', money(o.other_deduction)],
         ['Thực trả theo đề nghị', money(net), net < 0 ? 'total warn' : 'total'],
@@ -3441,6 +3453,10 @@ async function newPaymentRequest(contractId, wantDir, scheduleId, edit) {
 function returnNoteHtml(l) {
   return `<span class="return-note"><b>${l.decision === 'REJECTED' ? 'Bị từ chối' : 'Bị trả lại'}</b> bởi ${esc(l.by)}${l.at ? ' · ' + fdate(l.at) : ''}${l.comment ? ': <i>' + esc(l.comment) + '</i>' : ''}</span>`;
 }
+// Tỷ lệ thu hồi tạm ứng mỗi đợt của HĐ: ô riêng; để trống thì bằng tỷ lệ tạm ứng.
+const advRateOf = c => c && c.advance_recovery_rate !== '' && c.advance_recovery_rate != null ? N(c.advance_recovery_rate) : N((c || {}).advance_rate);
+// Số thu hồi tạm ứng tự tính = % × giá trị đề nghị, không vượt số tạm ứng chưa thu hồi.
+const advAuto = (st, gross, rate) => Math.max(0, Math.min(st.adv ? N(st.adv.balance) : Infinity, Math.round(N(gross) * N(rate) / 100)));
 // Điền sẵn form sửa đề nghị: các ô thông tin, khoản khấu trừ (giữ như đã nhập), hóa đơn (giữ file cũ nếu không chọn file mới).
 function prefillPaymentForm(form, edit) {
   const F = form.elements, r = edit.request;
@@ -3448,6 +3464,8 @@ function prefillPaymentForm(form, edit) {
   ['request_date','due_date','description','payment_method','beneficiary_name','beneficiary_account','beneficiary_bank','beneficiary_branch','document_url'].forEach(k => {
     if (F[k] && r[k] != null && r[k] !== '') F[k].value = String(r[k]).substring(0, k.endsWith('_date') ? 10 : 9999); });
   ['gross_amount','advance_recovery','retention_amount','other_deduction'].forEach(k => { if (F[k]) { setMoney(F[k], r[k]); F[k].dataset.manual = '1'; } });
+  if (F.advance_recovery_rate) F.advance_recovery_rate.value = r.advance_recovery_rate !== '' && r.advance_recovery_rate != null ? r.advance_recovery_rate
+    : N(r.gross_amount) > 0 ? Math.round(N(r.advance_recovery) / N(r.gross_amount) * 10000) / 100 : 0;
   (edit.invoices || []).forEach(v => {
     const add = qs('#invAdd', form); if (!add) return; add.click();
     const row = qs('#invList', form).lastElementChild; row.dataset.invoiceId = v.invoice_id;
@@ -3598,6 +3616,45 @@ async function recordPayment(p) {
           : V + ' một phần, còn ' + money(r.remaining)) + '.');
     }
   });
+}
+// Mốc bắt đầu bảo hành: Thi công → Quyết toán công trình; Hàng hóa / thiết bị → Bàn giao đưa vào sử dụng.
+const COMPLETION_LABEL = {SETTLEMENT: 'Quyết toán công trình', HANDOVER: 'Bàn giao đưa vào sử dụng'};
+const completionTypeOfC = c => c.contract_type === 'CONSTRUCTION' ? 'SETTLEMENT' : c.contract_type === 'GOODS' ? 'HANDOVER' : '';
+function completionCard(c, id) {
+  if (c.completion_date) return `<div class="card-note" style="margin-bottom:10px"><b>${esc(COMPLETION_LABEL[c.completion_type] || 'Hoàn thành')}</b> ngày ${fdate(c.completion_date)}`
+    + (c.settlement_value !== '' && c.settlement_value != null ? ` · giá trị quyết toán <b>${money(c.settlement_value)}</b>` : '')
+    + (c.completion_doc_url ? ' · ' + fileLink(c.completion_doc_url, 'Biên bản') : '') + (c.completion_notes ? `<div class="muted small">${esc(c.completion_notes)}</div>` : '')
+    + `<div class="muted small">Bảo hành tính từ ngày này. Giải tỏa tiền giữ lại: bấm Đề nghị giải tỏa ở dòng bảo hành.</div></div>`;
+  const t = completionTypeOfC(c), label = COMPLETION_LABEL[t] || 'Quyết toán / bàn giao';
+  const can = c.status === 'ACTIVE' && canRole('CONTRACT');
+  return `<div class="card-note" style="margin-bottom:10px">Bảo hành chưa bắt đầu: ${t === 'SETTLEMENT' ? 'công trình xây dựng bảo hành từ khi <b>quyết toán</b>' : t === 'HANDOVER' ? 'hàng hóa / thiết bị bảo hành từ khi <b>bàn giao đưa vào sử dụng</b>' : 'bảo hành từ khi <b>quyết toán</b> (xây dựng) hoặc <b>bàn giao đưa vào sử dụng</b> (thiết bị)'}.
+    Ghi nhận mốc này để phần mềm tự tạo nghĩa vụ bảo hành (${N(c.warranty_months)} tháng, tiền giữ lại theo các đợt đã thanh toán).
+    ${can ? `<div style="margin-top:8px"><button class="btn sm" onclick="recordCompletionUi('${esc(id)}')">${icon('check')} Ghi nhận ${esc(label.toLowerCase())}</button></div>` : ''}</div>`;
+}
+async function recordCompletionUi(id) {
+  const c = L.contract(id) || S.curContract || {};
+  let info; try { info = await callApi('completionInfo', {contract_id: id}); } catch (e) { toast(e.message, true); return; }
+  const t0 = info.suggested_type || 'SETTLEMENT';
+  openForm({title: 'Ghi nhận quyết toán / bàn giao – ' + (c.contract_code || ''), submit: 'Ghi nhận',
+    intro: 'Bảo hành bắt đầu từ ngày này: <b>quyết toán</b> với công trình xây dựng, <b>bàn giao đưa vào sử dụng</b> với máy móc thiết bị. Hợp đồng chuyển sang <b>Hoàn thành</b> (vẫn lập được đề nghị thanh toán phần còn lại và giải tỏa tiền giữ lại).',
+    fields: [
+      {name:'completion_type', label:'Mốc', type:'select', required:1, full:1, value: t0, options: [['SETTLEMENT', 'Quyết toán công trình (xây dựng)'], ['HANDOVER', 'Bàn giao đưa vào sử dụng (máy móc, thiết bị…)']]},
+      {name:'completion_date', label:'Ngày biên bản', type:'date', required:1, value: today(), max: today()},
+      {name:'settlement_value', label:'Giá trị quyết toán gồm VAT (₫)', type:'money', min:0, hint:'Bắt buộc khi quyết toán công trình'},
+      {name:'warranty_months', label:'Thời gian bảo hành (tháng)', type:'number', min:0, value: info.warranty_months, hint:'Theo hợp đồng; 0 = không bảo hành'},
+      {name:'retention_amount', label:'Tiền giữ lại bảo hành (₫)', type:'money', min:0, value: info.available, hint:'Đã giữ lại ở các đề nghị thanh toán đã duyệt: ' + money(info.retained) + (N(info.in_warranty) ? ' − đã đưa vào bảo hành trước: ' + money(info.in_warranty) : '')},
+      {name:'file', label:'Biên bản (PDF, tối đa ' + MAX_PDF_MB + ' MB)', type:'file', full:1},
+      {name:'notes', label:'Ghi chú', type:'textarea', full:1}
+    ],
+    calc: o => { const m = N(o.warranty_months), d = o.completion_date ? new Date(o.completion_date + 'T00:00:00') : null; let end = '';
+      if (d && m > 0) { d.setMonth(d.getMonth() + m); end = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+      return lineCalc([['Bảo hành', m > 0 ? fdate(o.completion_date) + ' → ' + fdate(end) + ' (' + m + ' tháng)' : 'Không tạo nghĩa vụ bảo hành'], ['Tiền giữ lại bảo hành', money(o.retention_amount), 'total']]); },
+    onSubmit: async o => {
+      if (o.completion_type === 'SETTLEMENT' && !(N(o.settlement_value) > 0)) throw new Error('Nhập giá trị quyết toán (gồm VAT).');
+      o.contract_id = id; if (!o.file) delete o.file;
+      const r = await callApi('recordCompletion', o);
+      refresh('Đã ghi nhận ' + COMPLETION_LABEL[r.completion_type].toLowerCase() + (r.warranty ? ' – bảo hành đến ' + fdate(r.warranty.end_date) : '') + '.');
+    }});
 }
 function newWarranty(contractId) {
   const c = L.contract(contractId);
@@ -4438,7 +4495,7 @@ function paymentDocHtml(d) {
   const isAdvReq = r.request_type === 'ADVANCE';
   const desc = r.description || (isAdvReq ? 'Tạm ứng theo Hợp đồng số ' + (ct.contract_code || '') : 'Thanh toán ' + (multi ? 'các đợt nghiệm thu ' + accs.map(a => a.acceptance_code).join(', ') + ' '
     : d.acceptance ? 'đợt nghiệm thu ' + d.acceptance.acceptance_code + ' ' : '') + 'theo Hợp đồng số ' + (ct.contract_code || ''));
-  const deduct = [['Thu hồi tạm ứng', r.advance_recovery], ['Giữ lại bảo hành', r.retention_amount], ['Khấu trừ khác', r.other_deduction]].filter(x => N(x[1]));
+  const deduct = [['Thu hồi tạm ứng' + (N(r.advance_recovery) && N(r.gross_amount) ? ' (' + nf1.format(N(r.advance_recovery) / N(r.gross_amount) * 100) + '%)' : ''), r.advance_recovery], ['Giữ lại bảo hành', r.retention_amount], ['Khấu trừ khác', r.other_deduction]].filter(x => N(x[1]));
   const ck = (r.payment_method || 'CK') === 'CK';
   const row = (k, v, cls) => `<tr class="${cls || ''}"><td class="k">${k}</td><td>${v}</td></tr>`;
   const sumEx = inv.reduce((s, x) => s + N(x.amount_excl_vat), 0), sumVat = inv.reduce((s, x) => s + N(x.vat_amount), 0), sumAll = inv.reduce((s, x) => s + N(x.amount_incl_vat), 0);
