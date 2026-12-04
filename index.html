@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-build="9839abbf92" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="vi" data-build="9b46d59795" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Contract Pro</title>
 <meta name="theme-color" content="#efeee7">
@@ -847,7 +847,7 @@ input.f.ro{background:var(--surface-3);color:var(--text-2)}
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts"></div>
 <script>
-window.CMP_BUILD = "9839abbf92";
+window.CMP_BUILD = "9b46d59795";
 window.CMP_API_URL = "https://script.google.com/macros/s/AKfycbzIXM_b0CbZELvNOamNOFe6tr680EO6qqebVB4QXlrVix1IrsRdfrxKp_sfOFSerFnB0g/exec";
 window.google = { script: { get run() {
   let ok = function () {}, fail = function () {};
@@ -1769,6 +1769,56 @@ function contractPill(c, withSub) {
 }
 const payPill = (st, dir) => { const T = isIn(dir) ? PAY_ST_IN : PAY_ST; return T[st] ? `<span class="pill ${T[st][1]}">${T[st][0]}</span>` : pill(st); };
 const dirTag = dir => isIn(dir) ? '<span class="dir-tag in" title="Đề nghị THU – hợp đồng đầu vào (CĐT / Tổng thầu trả cho mình)">THU</span>' : '<span class="dir-tag out" title="Đề nghị CHI – hợp đồng đầu ra (mình trả NCC / thầu phụ)">CHI</span>';
+// Giao việc chi: KTT giao đề nghị CHI đã duyệt cho một Kế toán / Thủ quỹ; người được giao chi nhiều lần rồi bấm Hoàn thành.
+const payOpen = p => ['APPROVED','PART_PAID'].includes(p.status);
+function assignSub(p, dir) {
+  if (!payOpen(p) && !(p.status === 'PAID' && p.assignee_email)) return '';
+  if (p.assignee_email) return `<div class="sub" title="${esc((p.assign_note ? 'Ghi chú giao việc: ' + p.assign_note : '') + (p.assigned_at ? '\nGiao lúc ' + fdate(p.assigned_at) : ''))}">${icon('users')} ${sameMail(p.assignee_email) ? '<b>Giao cho tôi</b>' : esc(p.assignee_name || p.assignee_email)}</div>`;
+  return isIn(dir) ? '' : `<div class="sub" style="color:var(--warn)">Chưa giao người chi</div>`;
+}
+function payActions(p, dir, paid) {
+  const tgt = N(p.approved_amount !== '' ? p.approved_amount : p.net_payable), more = p.status === 'PAID' && paid < tgt - 1;
+  if (!payOpen(p) && !more) return '';
+  const IN = isIn(dir), v = IN ? 'thu' : 'chi', mine = sameMail(p.assignee_email), admin = role() === 'ADMIN';
+  const arg = JSON.stringify({id: p.payment_request_id, code: p.request_code, target: N(p.approved_amount !== '' ? p.approved_amount : p.net_payable), paid: paid, contract_id: p.contract_id, dir: dir, assigned: !!p.assignee_email}).replace(/'/g, '&#39;');
+  let h = '';
+  if (payOpen(p) && canRole('CHIEF_ACCOUNTANT') && (!IN || p.assignee_email || role() === 'CHIEF_ACCOUNTANT'))
+    h += `<button class="btn sm ${p.assignee_email ? 'ghost' : ''}" onclick='assignPaymentUi(${arg})'>${icon('users')} ${p.assignee_email ? 'Đổi người ' + v : 'Giao việc ' + v}</button>`;
+  if (canRole('ACCOUNTANT')) {
+    const can = admin || mine || (!p.assignee_email && IN);
+    if (can) {
+      h += `<button class="btn sm ok" onclick='recordPayment(${arg})'>${icon('cash')} Ghi nhận ${v}${p.status === 'PART_PAID' ? ' lần tiếp' : more ? ' thêm' : ''}</button>`;
+      if (p.status === 'PART_PAID') h += `<button class="btn sm" onclick='completePaymentUi(${arg})'>✓ Hoàn thành</button>`;
+    } else if (!p.assignee_email && role() === 'ACCOUNTANT') h += `<span class="muted small" title="Kế toán trưởng giao việc chi trước khi ghi nhận">Chờ KTT giao việc</span>`;
+  }
+  return h;
+}
+async function assignPaymentUi(p, auto) {
+  let d;
+  try { d = await callApi('paymentAssignees', {payment_request_id: p.id}); } catch (e) { toast(e.message, true); return; }
+  const IN = isIn(d.direction || p.dir), v = IN ? 'thu' : 'chi';
+  if (auto && (IN || d.current)) return;
+  p = Object.assign({}, p, {target: N(d.target), paid: N(d.paid)});
+  if (!d.users.length) { toast('Chưa có tài khoản Kế toán nào thuộc phạm vi công ty / dự án của đề nghị này. Vào Hệ thống › Người dùng để thêm.', true); return; }
+  openForm({title: (d.current ? 'Đổi người ' : 'Giao việc ') + v + ' – ' + p.code, submit: d.current ? 'Đổi người' : 'Giao việc',
+    intro: (auto ? '<b>Đề nghị đã duyệt.</b> ' : '') + 'Chọn Kế toán / Thủ quỹ thực hiện ' + v + '. Người được giao nhận thông báo, ghi nhận từng lần ' + v + ' (có thể ' + v + ' nhiều lần) và bấm <b>Hoàn thành</b> khi xong.',
+    fields: [
+      {name:'assignee_email', label:'Người thực hiện ' + v, type:'select', required:1, full:1, value: d.current, options: d.users.map(x => [x.email, x.name + (x.job_title ? ' – ' + x.job_title : '')])},
+      {name:'note', label:'Ghi chú giao việc (VD: chi làm 2 đợt, đợt 1 trước ngày …)', type:'textarea', full:1, value: d.note || ''}
+    ],
+    calc: () => lineCalc([['Số đề nghị được duyệt', money(p.target)], ['Đã ' + v, money(p.paid)], ['Còn phải ' + v, money(Math.max(0, p.target - p.paid)), 'total']]),
+    onSubmit: async o => { o.payment_request_id = p.id; const r = await callApi('assignPayment', o); refresh('Đã giao việc ' + v + ' ' + p.code + ' cho ' + r.assignee_name + '.'); }
+  });
+}
+function completePaymentUi(p) {
+  const IN = isIn(p.dir || dirOfC(p.contract_id)), v = IN ? 'thu' : 'chi', short = p.target - p.paid;
+  openForm({title: 'Hoàn thành ' + v + ' – ' + p.code, submit: 'Hoàn thành',
+    intro: 'Xác nhận đã ' + v + ' xong đề nghị này. Hồ sơ chuyển sang <b>Đã ' + v + '</b>' + (IN ? '' : ' và Kế toán trưởng nhận thông báo') + '.' + (short >= 1 ? ' Tổng đã ' + v + ' còn thiếu so với đề nghị – ghi rõ lý do kết thúc.' : ''),
+    fields: [{name:'notes', label: short >= 1 ? 'Lý do kết thúc khi chưa ' + v + ' đủ' : 'Ghi chú', type:'textarea', full:1, required: short >= 1 ? 1 : 0}],
+    calc: () => lineCalc([['Số đề nghị được duyệt', money(p.target)], ['Tổng đã ' + v, money(p.paid), 'total']].concat(Math.abs(short) >= 1 ? [[short > 0 ? 'Chưa ' + v : 'Vượt đề nghị', money(Math.abs(short)), 'warn']] : [])),
+    onSubmit: async o => { o.payment_request_id = p.id; await callApi('completePayment', o); refresh('Đã hoàn thành ' + v + ' ' + p.code + '.'); }
+  });
+}
 function paymentTable(rows, tx, inContract, ctxDir) {
   const dOf = p => p.direction || ctxDir || dirOfC(p.contract_id);
   const paidBy = {}; (tx || []).forEach(t => paidBy[t.payment_request_id] = (paidBy[t.payment_request_id] || 0) + N(t.amount_paid));
@@ -1788,9 +1838,8 @@ function paymentTable(rows, tx, inContract, ctxDir) {
       return fdate(p.due_date) + (['APPROVED','PART_PAID'].includes(p.status) && dd != null && dd < 0 ? `<div><span class="pill bad">Quá ${-dd} ngày</span></div>` : '')
         + (li ? `<div class="sub" title="Tạm tính: số còn phải trả × lãi suất × ${li.days} ngày (đã trừ ${li.grace} ngày ân hạn)">${li.amount ? 'Lãi tạm tính ' + moneyShort(li.amount) : 'Trong thời gian ân hạn'}</div>` : ''); }},
     {h:'Trạng thái', f:p => { const l = p.status === 'DRAFT' && ((S.boot.workflow || {}).LAST || {})['PAYMENT_REQUEST|' + p.payment_request_id];
-      return l ? `<span class="pill ${l.d === 'REJECTED' ? 'bad' : 'warn'}" title="${esc(l.by + (l.c ? ': ' + l.c : ''))}">${l.d === 'REJECTED' ? 'Bị từ chối' : 'Bị trả lại'}</span><div class="sub">${esc(l.by)}${l.c ? ' – ' + esc(l.c) : ''}</div>` : payPill(p.status, dOf(p)); }},
-    {h:'', f:p => (p.status === 'DRAFT' && !((S.boot.workflow || {}).ACTIVE || {})['PAYMENT_REQUEST|' + p.payment_request_id] && (sameMail(p.requester_email) || S.boot.user.role === 'ADMIN') ? `<button class="btn sm ${((S.boot.workflow || {}).LAST || {})['PAYMENT_REQUEST|' + p.payment_request_id] ? '' : 'ghost'}" onclick="editPaymentRequest('${esc(p.payment_request_id)}')">${icon('edit')} Sửa</button>` : '') + submitBtn('PAYMENT_REQUEST', p) + `<button class="btn sm ghost" onclick="go('paymentPrint','${esc(p.payment_request_id)}')">${icon('file')} In ĐNTT</button>` + `<button class="btn sm ghost" title="Mở báo cáo dòng tiền tổng kèm đề nghị này để in" onclick="printWithCashflow('${esc(p.payment_request_id)}','${esc(p.contract_id)}')">${icon('chart')} In kèm dòng tiền</button>` + (['APPROVED','PART_PAID'].includes(p.status) && canRole('ACCOUNTANT')
-      ? `<button class="btn sm ok" onclick='recordPayment(${JSON.stringify({id: p.payment_request_id, code: p.request_code, target: N(p.approved_amount !== '' ? p.approved_amount : p.net_payable), paid: paidOf(p), contract_id: p.contract_id, dir: dOf(p)}).replace(/'/g, '&#39;')})'>${icon('cash')} Ghi nhận ${isIn(dOf(p)) ? 'thu' : 'chi'}</button>` : '')}
+      return l ? `<span class="pill ${l.d === 'REJECTED' ? 'bad' : 'warn'}" title="${esc(l.by + (l.c ? ': ' + l.c : ''))}">${l.d === 'REJECTED' ? 'Bị từ chối' : 'Bị trả lại'}</span><div class="sub">${esc(l.by)}${l.c ? ' – ' + esc(l.c) : ''}</div>` : payPill(p.status, dOf(p)) + assignSub(p, dOf(p)); }},
+    {h:'', f:p => (p.status === 'DRAFT' && !((S.boot.workflow || {}).ACTIVE || {})['PAYMENT_REQUEST|' + p.payment_request_id] && (sameMail(p.requester_email) || S.boot.user.role === 'ADMIN') ? `<button class="btn sm ${((S.boot.workflow || {}).LAST || {})['PAYMENT_REQUEST|' + p.payment_request_id] ? '' : 'ghost'}" onclick="editPaymentRequest('${esc(p.payment_request_id)}')">${icon('edit')} Sửa</button>` : '') + submitBtn('PAYMENT_REQUEST', p) + `<button class="btn sm ghost" onclick="go('paymentPrint','${esc(p.payment_request_id)}')">${icon('file')} In ĐNTT</button>` + `<button class="btn sm ghost" title="Mở báo cáo dòng tiền tổng kèm đề nghị này để in" onclick="printWithCashflow('${esc(p.payment_request_id)}','${esc(p.contract_id)}')">${icon('chart')} In kèm dòng tiền</button>` + (paidOf(p) > 0 ? `<button class="btn sm ghost" title="Xem các đợt đã ${isIn(dOf(p)) ? 'thu' : 'chi'}" onclick="paymentHistory('${esc(p.payment_request_id)}')">${icon('clock')} Các đợt</button>` : '') + payActions(p, dOf(p), paidOf(p))}
   ], rows, {empty: 'Chưa có đề nghị thanh toán.'});
 }
 function txTable(tx, reqs) {
@@ -1838,6 +1887,7 @@ function serverListPage(opts) {
   qs('#content').innerHTML = `<div class="page-head"><div><h1>${opts.title}</h1><p>${opts.desc}</p></div><div class="actions">${opts.action || ''}</div></div>
     <div class="card"><div class="toolbar"><label class="search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="fq" placeholder="Mã chứng từ hoặc mã HĐ…" value="${esc(ui.q)}"></label>
       ${opts.dirs ? `<div class="seg" id="fd">${[['', 'Thu & Chi'], ['OUT', 'Chi'], ['IN', 'Thu']].map(x => `<button data-d="${x[0]}" class="${(ui.dir || '') === x[0] ? 'on' : ''}">${x[1]}</button>`).join('')}</div>` : ''}
+      ${opts.assigns ? `<div class="seg" id="fa">${opts.assigns.map(x => `<button data-a="${x[0]}" class="${(ui.assign || '') === x[0] ? 'on' : ''}">${x[1]}</button>`).join('')}</div>` : ''}
       <div class="seg" id="fs">${[''].concat(opts.statuses).map(st => `<button data-s="${st}" class="${ui.status === st ? 'on' : ''}">${label(st)}<span class="cnt" data-c="${st}"></span></button>`).join('')}</div></div>
       <div id="fl">${skeletonRows()}</div><div id="fp"></div></div>${opts.after || ''}`;
   let rows = [], seq = 0;
@@ -1846,7 +1896,7 @@ function serverListPage(opts) {
     if (!append) { rows = []; qs('#fl').innerHTML = skeletonRows(); qs('#fp').innerHTML = ''; }
     else { const b = qs('#fmore'); if (b) { b.disabled = true; b.textContent = 'Đang tải…'; } }
     let r;
-    try { const lp = {table: opts.table, status: ui.status, q: ui.q, direction: opts.dirs ? (ui.dir || '') : '', offset: rows.length, limit: SERVER_PAGE};
+    try { const lp = {table: opts.table, status: ui.status, q: ui.q, direction: opts.dirs ? (ui.dir || '') : '', assign: opts.assigns ? (ui.assign || '') : '', offset: rows.length, limit: SERVER_PAGE};
       r = await (rows.length ? callApi('listPage', lp) : callApiFast('listPage', lp)); }
     catch (e) { if (my === seq) qs('#fl').innerHTML = `<div class="empty">${icon('alert')}${esc(e.message)}</div>`; return; }
     if (my !== seq || !qs('#fl')) return; // người dùng đã đổi bộ lọc / rời trang
@@ -1859,6 +1909,7 @@ function serverListPage(opts) {
   };
   qs('#fq').oninput = debounce(e => { ui.q = e.target.value.trim(); load(false); }, 350);
   qsa('#fd button').forEach(b => b.onclick = () => { ui.dir = b.dataset.d; ui.status = ''; (opts.redraw || (() => load(false)))(); });
+  qsa('#fa button').forEach(b => b.onclick = () => { ui.assign = b.dataset.a; qsa('#fa button').forEach(x => x.classList.toggle('on', x === b)); load(false); });
   qsa('#fs button').forEach(b => b.onclick = () => { ui.status = b.dataset.s; qsa('#fs button').forEach(x => x.classList.toggle('on', x === b)); load(false); });
   load(false);
   if (opts.onAfter) opts.onAfter();
@@ -1871,8 +1922,9 @@ PAGES.acceptance = function () {
 PAGES.payments = function () {
   const pui = S.ui.payments || (S.ui.payments = {status: '', q: '', dir: ''}), pdir = pui.dir || '';
   const vv = pdir === 'IN' ? 'thu' : pdir === 'OUT' ? 'chi' : 'chi / thu';
-  serverListPage({key: 'payments', table: 'PAYMENT_REQUEST', dirs: 1, redraw: () => PAGES.payments(), title: 'Thanh toán – Thu & Chi', desc: '<b>Chi</b>: HĐ đầu ra (trả NCC / thầu phụ). <b>Thu</b>: HĐ đầu vào (CĐT / Tổng thầu trả cho mình). Lập đề nghị → Kế toán trưởng duyệt → Chờ chi → In ĐNTT → Kế toán ghi nhận chi. Thực trả theo đề nghị = giá trị đề nghị − thu hồi tạm ứng − giữ lại bảo hành − khấu trừ khác; số chi thực tế có thể khác đề nghị.',
+  serverListPage({key: 'payments', table: 'PAYMENT_REQUEST', dirs: 1, redraw: () => PAGES.payments(), title: 'Thanh toán – Thu & Chi', desc: '<b>Chi</b>: HĐ đầu ra (trả NCC / thầu phụ). <b>Thu</b>: HĐ đầu vào (CĐT / Tổng thầu trả cho mình). Lập đề nghị → Kế toán trưởng duyệt → KTT giao việc chi cho Kế toán / Thủ quỹ → người được giao chi (một hoặc nhiều lần), ghi nhận từng lần → bấm Hoàn thành. Thực trả theo đề nghị = giá trị đề nghị − thu hồi tạm ứng − giữ lại bảo hành − khấu trừ khác; số chi thực tế có thể khác đề nghị.',
     action: canRole('CONTRACT','ACCOUNTANT') ? `<button class="btn ghost" onclick="startAdvanceRequest()">${icon('plus')} Lập đề nghị tạm ứng</button><button class="btn ghost" onclick="newPaymentRequest('', 'IN')">${icon('plus')} Lập đề nghị thu</button><button class="btn" onclick="newPaymentRequest('', 'OUT')">${icon('plus')} Lập đề nghị thanh toán</button>` : '',
+    assigns: canRole('CHIEF_ACCOUNTANT') ? [['', 'Mọi người'], ['NONE', 'Chưa giao người chi']] : role() === 'ACCOUNTANT' ? [['', 'Tất cả'], ['MINE', 'Giao cho tôi']] : null,
     statuses: ['PENDING','APPROVED','PART_PAID','PAID','DRAFT','REJECTED'], labels: {DRAFT: 'Nháp', PENDING: 'Chờ duyệt', APPROVED: 'Chờ ' + vv, PART_PAID: pdir === 'IN' ? 'Thu một phần' : pdir === 'OUT' ? 'Chi một phần' : 'Một phần', PAID: 'Đã ' + vv, REJECTED: 'Từ chối'}, render: r => paymentTable(r, null, false),
     after: `<div class="card" style="margin-top:14px"><div class="card-head"><h2>Giao dịch ${vv} tiền gần đây</h2><small id="txCount"></small></div><div id="txRecent">${skeletonRows(4)}</div></div>`,
     onAfter: async () => {
@@ -1936,6 +1988,8 @@ PAGES.approvals = function () {
       try {
         const r2 = await callApi('decideApproval', {approval_id: a.approval_id, decision, comment});
         await refresh(decision === 'APPROVED' ? (r2.final ? 'Đã phê duyệt – hồ sơ hoàn tất.' : 'Đã phê duyệt – chuyển bước ' + r2.next_step + '.') : decision === 'RETURNED' ? 'Đã trả lại hồ sơ.' : 'Đã từ chối hồ sơ.');
+        if (decision === 'APPROVED' && r2.final && a.entity_type === 'PAYMENT_REQUEST' && canRole('CHIEF_ACCOUNTANT'))
+          assignPaymentUi({id: a.entity_id, code: a.entity_code, target: N(a.amount), paid: 0, contract_id: a.contract_id}, true);
       } catch (e) { toast(e.message, true); qsa('#idt [data-d]').forEach(x => x.disabled = false); }
     });
   };
@@ -3412,30 +3466,89 @@ function activateContract(id) {
   confirmBox('Chuyển sang Đang thực hiện?', '<p class="muted" style="margin:0">Hợp đồng không cần phê duyệt. Sau khi chuyển, có thể lập nghiệm thu và nhập hồ sơ thanh toán.</p>',
     'Chuyển trạng thái', async () => { await callApi('activateContract', {contract_id: id}); refresh('Hợp đồng đã chuyển sang Đang thực hiện.'); });
 }
-// Bước 2 – Ghi nhận chi: sau khi đã chi, Kế toán nhập số tiền chi thực tế (có thể khác đề nghị).
-function recordPayment(p) {
-  const remain = Math.max(0, p.target - p.paid), IN = isIn(p.dir || dirOfC(p.contract_id)), v = IN ? 'thu' : 'chi';
-  const payer = bankAccount((L.contract(p.contract_id) || {}).payer_account_id);
-  openForm({title: 'Ghi nhận ' + v + ' – ' + p.code, submit: 'Ghi nhận ' + v,
-    intro: IN ? 'Nhập khi tiền CĐT / Tổng thầu đã về tài khoản (có giấy báo có). Thu thiếu / thu nhiều hơn đề nghị thì nhập đúng số đã thu và ghi lý do; thu nhiều đợt thì chọn "Còn thu tiếp".'
-      : 'Nhập khi đã chi xong (có UNC/phiếu chi). Nếu số tiền thực chi khác đề nghị, nhập đúng số đã chi và ghi lý do.',
+// Bảng các đợt đã thu / chi của một đề nghị + tổng hợp còn lại.
+function payHistHtml(h, v) {
+  const rows = (h.transactions || []).map((t, i) => Object.assign({seq: i + 1}, t));
+  return `<div class="calc" style="margin-bottom:12px">${lineCalc([[(isIn(h.direction) ? 'Thực nhận' : 'Thực trả') + ' theo đề nghị', money(h.target)],
+      ['Đã ' + v + ' (' + rows.length + ' đợt)', money(h.paid)], ['Còn phải ' + v, money(h.remaining), 'total']])}</div>`
+    + table([{h:'Đợt', f:t => '<b>' + t.seq + '</b>'}, {h:'Ngày ' + v, f:t => fdate(t.payment_date)}, {h:'Số tiền', num:1, f:t => M(t.amount_paid)},
+      {h: isIn(h.direction) ? 'Giấy báo có' : 'UNC / tham chiếu NH', f:t => esc(t.bank_ref || '—')}, {h:'Chứng từ KT', f:t => esc(t.accounting_voucher || '—')},
+      {h:'Ghi chú', f:t => esc(t.notes || '')}, {h:'Người ghi nhận', f:t => esc(t.confirmed_by || '')}], rows, {empty: 'Chưa có đợt ' + v + ' nào.'});
+}
+// Xem các đợt đã thu / chi (mọi vai trò trong phạm vi); Kế toán bấm "Ghi nhận thêm" để nhập tiếp.
+async function paymentHistory(id) {
+  let h;
+  try { h = await callApi('paymentTransactions', {payment_request_id: id}); } catch (e) { toast(e.message, true); return; }
+  const v = isIn(h.direction) ? 'thu' : 'chi';
+  const payer = role() === 'ADMIN' || sameMail(h.assignee_email) || (!h.assignee_email && isIn(h.direction));
+  const can = canRole('ACCOUNTANT') && payer && (['APPROVED','PART_PAID'].includes(h.status) || (h.status === 'PAID' && h.remaining >= 1));
+  qs('#modalRoot').innerHTML = `<div class="overlay" id="ov"><div class="modal wide"><div class="modal-head"><h3>Các đợt ${v} – ${esc(h.request_code)}</h3>
+      <button type="button" class="icon-btn" id="mx" aria-label="Đóng">${icon('x')}</button></div>
+    <div class="modal-body">${h.assignee_email ? `<p class="muted small" style="margin:0 0 8px">Người thực hiện ${v}: <b>${esc(h.assignee_name || h.assignee_email)}</b></p>` : ''}${payHistHtml(h, v)}</div>
+    <div class="modal-foot"><button type="button" class="btn ghost" id="mc">Đóng</button>${can ? `<button type="button" class="btn ok" id="madd">${icon('plus')} Ghi nhận thêm đợt ${v}</button>` : ''}</div></div></div>`;
+  qs('#mx').onclick = qs('#mc').onclick = closeModal;
+  qs('#ov').addEventListener('mousedown', e => { if (e.target.id === 'ov') closeModal(); });
+  if (can) qs('#madd').onclick = () => recordPayment({id: h.payment_request_id, contract_id: h.contract_id, dir: h.direction});
+}
+// Bước 2 – Ghi nhận chi / thu theo đợt: một đề nghị được thanh toán nhiều lần, mỗi lần là một đợt (một dòng PAYMENT_TRANSACTION).
+// Form hiện các đợt đã ghi, cho nhập một hoặc nhiều đợt mới; đủ số đề nghị thì hồ sơ tự chuyển Đã chi / Đã thu.
+async function recordPayment(p) {
+  let h;
+  try { h = await callApi('paymentTransactions', {payment_request_id: p.id}); } catch (e) { toast(e.message, true); return; }
+  const IN = isIn(h.direction || p.dir || dirOfC(p.contract_id)), v = IN ? 'thu' : 'chi', V = IN ? 'Thu' : 'Chi';
+  const payer = bankAccount((L.contract(h.contract_id) || {}).payer_account_id);
+  const target = N(h.target), paidBefore = N(h.paid), nBefore = (h.transactions || []).length;
+  const rowHtml = amount => `<div class="inst-row">
+      <label><span>Số tiền ${v} (₫) <span class="req">*</span></span><input class="f money" data-k="amount_paid" type="text" inputmode="numeric" autocomplete="off" value="${esc(amount > 0 ? fmtMoneyText(amount) : '')}" data-money></label>
+      <label><span>Ngày ${v} <span class="req">*</span></span><input class="f" data-k="payment_date" type="date" value="${today()}" max="${today()}"></label>
+      <label><span>${IN ? 'Số giấy báo có' : 'Số UNC / tham chiếu NH'}</span><input class="f" data-k="bank_ref" type="text" autocomplete="off"></label>
+      <label><span>Số chứng từ KT</span><input class="f" data-k="accounting_voucher" type="text" autocomplete="off"></label>
+      <button type="button" class="icon-btn" data-del title="Bỏ đợt này" aria-label="Bỏ đợt này">${icon('x')}</button></div>`;
+  const rowsOf = form => qsa('.inst-row', form).map(r => { const o = {};
+    qsa('[data-k]', r).forEach(i => o[i.dataset.k] = i.dataset.k === 'amount_paid' ? parseMoney(i.value) : String(i.value || '').trim()); return o; });
+  openForm({title: (h.status === 'PAID' ? 'Ghi nhận thêm ' : 'Ghi nhận ') + v + ' – ' + h.request_code, submit: 'Lưu các đợt ' + v, wide: 1,
+    intro: (IN ? 'Nhập khi tiền CĐT / Tổng thầu đã về tài khoản (có giấy báo có).' : 'Nhập khi đã chi (có UNC / phiếu chi).')
+      + ' Mỗi lần ' + v + ' là một đợt; một đề nghị có thể ' + v + ' nhiều đợt. Bấm "Thêm đợt" để nhập nhiều đợt cùng lúc.'
+      + (IN ? '' : ' Chi xong mà chưa đủ số đề nghị: bấm <b>✓ Hoàn thành</b> ở dòng đề nghị để kết thúc (ghi lý do).'),
     fields: [
-      {name:'amount_paid', label:'Số tiền ' + v + ' thực tế (₫)', type:'money', required:1, value:remain, min:0},
-      {name:'payment_date', label:'Ngày ' + v, type:'date', value:today(), required:1, max: today()},
-      {name:'close', label:'Sau lần ' + v + ' này', type:'select', required:1, full:1, value:'1',
-        options: IN ? [['1','Kết thúc hồ sơ – Đã thu (kể cả khi thu khác đề nghị)'],['0','Còn thu tiếp đợt sau – Thu một phần']]
-          : [['1','Kết thúc hồ sơ – Đã chi (kể cả khi chi khác đề nghị)'],['0','Còn chi tiếp đợt sau – Chi một phần']]},
-      {name:'bank_ref', label: IN ? 'Số giấy báo có / tham chiếu NH' : 'Số UNC / tham chiếu ngân hàng'}, {name:'accounting_voucher', label:'Số chứng từ kế toán'},
+      {type:'section', label:'Các đợt đã ' + v, hint: nBefore ? '' : 'Chưa có đợt nào.'},
+      {type:'custom', name:'_history', render: () => payHistHtml(h, v)},
+      {type:'section', label:'Đợt ' + v + ' mới'},
+      {type:'custom', name:'installments',
+        render: () => `<style>.inst-row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:end;margin-bottom:8px}
+          .inst-row label{display:flex;flex-direction:column;gap:4px}@media(max-width:700px){.inst-row{grid-template-columns:1fr 1fr}}</style>
+          <div id="instRows">${rowHtml(Math.max(0, target - paidBefore))}</div>
+          <button type="button" class="btn sm ghost" id="instAdd">${icon('plus')} Thêm đợt</button>`,
+        init: (form, recalc) => {
+          qs('#instAdd', form).onclick = () => { qs('#instRows', form).insertAdjacentHTML('beforeend', rowHtml(0)); recalc(); };
+          form.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-del]'); if (!b) return;
+            if (qsa('.inst-row', form).length > 1) b.closest('.inst-row').remove(); recalc(); });
+        },
+        collect: form => { const rows = rowsOf(form);
+          rows.forEach((r, i) => { const n = rows.length > 1 ? 'Đợt mới thứ ' + (i + 1) + ': ' : '';
+            if (!(N(r.amount_paid) > 0)) throw new Error(n + 'số tiền ' + v + ' phải lớn hơn 0.');
+            if (!r.payment_date) throw new Error(n + 'chưa nhập ngày ' + v + '.');
+            if (r.payment_date > today()) throw new Error(n + 'ngày ' + v + ' không được sau hôm nay.'); });
+          return rows; }},
       {name:'bank_account', label: IN ? 'Tài khoản nhận' : 'Tài khoản chi', value: payer ? bankLabel(payer) : '', hint: payer ? 'Theo tài khoản của hợp đồng' : ''},
-      {name:'notes', label:'Ghi chú (lý do chênh lệch nếu có)', full:1}
+      {name:'close', label:'Sau khi lưu', type:'select', required:1, full:1, value:'0',
+        options: [['0', 'Tự động: đủ số đề nghị → Đã ' + v + '; chưa đủ → ' + V + ' một phần, nhập tiếp đợt sau'],
+                  ['1', 'Kết thúc hồ sơ ngay – Đã ' + v + ' (chấp nhận ' + v + ' khác đề nghị)']]},
+      {name:'notes', label:'Ghi chú (bắt buộc khi tổng vượt đề nghị hoặc kết thúc hồ sơ khi chưa đủ)', full:1}
     ],
-    calc: o => { const now = N(o.amount_paid), total = p.paid + now, diff = total - p.target;
-      return lineCalc([[IN ? 'Thực nhận theo đề nghị' : 'Thực trả theo đề nghị', money(p.target)], ['Đã ' + v + ' trước đó', money(p.paid)], ['Lần này', money(now)], ['Tổng đã ' + v, money(total), 'total']]
-        .concat(Math.abs(diff) >= 1 ? [[o.close === '0' && diff < 0 ? 'Còn lại chưa ' + v : 'Chênh lệch so với đề nghị', (diff > 0 ? '+' : '−') + money(Math.abs(diff)), diff > 0 || o.close !== '0' ? 'warn' : '']] : [])); },
+    calc: o => { const form = qs('#mf'), rows = form ? rowsOf(form) : [];
+      const now = rows.reduce((s, r) => s + N(r.amount_paid), 0), total = paidBefore + now, diff = total - target;
+      const done = o.close === '1' || diff > -1;
+      return lineCalc([[(IN ? 'Thực nhận' : 'Thực trả') + ' theo đề nghị', money(target)], ['Đã ' + v + ' trước đó (' + nBefore + ' đợt)', money(paidBefore)],
+          ['Lần này (' + rows.length + ' đợt)', money(now)], ['Tổng đã ' + v, money(total), 'total']]
+        .concat(Math.abs(diff) >= 1 ? [[diff < 0 ? 'Còn lại chưa ' + v : 'Vượt đề nghị', (diff > 0 ? '+' : '−') + money(Math.abs(diff)), diff > 0 ? 'warn' : '']] : [])
+        .concat([['Trạng thái sau khi lưu', done ? 'Đã ' + v : V + ' một phần', done && diff < -1 ? 'warn' : '']])); },
     onSubmit: async o => {
-      o.payment_request_id = p.id; o.close = o.close === '1';
-      const r = await callApi('recordPayment', o);
-      refresh('Đã ghi nhận ' + v + ' ' + money(r.amount_paid) + ' – hồ sơ ' + (r.request_status === 'PAID' ? 'Đã ' + v : (IN ? 'Thu' : 'Chi') + ' một phần') + (r.request_status === 'PAID' && Math.abs(N(r.difference)) >= 1 ? ' (chênh lệch ' + (r.difference > 0 ? '+' : '−') + money(Math.abs(r.difference)) + ' so với đề nghị)' : '') + '.');
+      const r = await callApi('recordPayment', {payment_request_id: h.payment_request_id, installments: o.installments,
+        bank_account: o.bank_account, notes: o.notes, close: o.close === '1'});
+      refresh('Đã ghi nhận ' + r.count + ' đợt ' + v + ' (' + money(r.amount_paid) + ') – hồ sơ '
+        + (r.request_status === 'PAID' ? 'Đã ' + v + (Math.abs(N(r.difference)) >= 1 ? ', chênh lệch ' + (r.difference > 0 ? '+' : '−') + money(Math.abs(r.difference)) + ' so với đề nghị' : '')
+          : V + ' một phần, còn ' + money(r.remaining)) + '.');
     }
   });
 }
@@ -3769,7 +3882,9 @@ qs('#bellBtn').onclick = async e => {
   pop.innerHTML = `<div class="card-head"><h2>Thông báo</h2>${ns.length ? '<button class="btn sm ghost" id="readAll">Đánh dấu đã đọc</button>' : ''}</div>` +
     (ns.length ? ns.map(n => `<div class="notif ${n.is_read === true || String(n.is_read).toLowerCase() === 'true' ? '' : 'unread'}" data-t="${esc(n.entity_type)}">${esc(n.title)}<small>${esc(n.message)} · ${fdate(n.created_at)}</small></div>`).join('') : `<div class="empty">Chưa có thông báo.</div>`);
   pop.hidden = false;
-  qsa('.notif', pop).forEach(x => x.onclick = () => { pop.hidden = true; go('approvals'); });
+  qsa('.notif', pop).forEach(x => x.onclick = () => { pop.hidden = true;
+    if (x.dataset.t === 'PAYMENT_REQUEST') { const u = S.ui.payments || (S.ui.payments = {status: '', q: '', dir: ''}); u.assign = role() === 'ACCOUNTANT' ? 'MINE' : ''; u.status = ''; go('payments'); }
+    else go('approvals'); });
   const ra = qs('#readAll', pop); if (ra) ra.onclick = async ev => { ev.stopPropagation(); try { await callApi('markNotificationsRead'); S.boot.notifications.forEach(n => n.is_read = true); renderChrome(); pop.hidden = true; } catch (err) { toast(err.message, true); } };
 };
 document.addEventListener('click', e => { if (!e.target.closest('#notifPop') && !e.target.closest('#bellBtn')) qs('#notifPop').hidden = true; });

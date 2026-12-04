@@ -372,9 +372,10 @@ html{scroll-behavior:smooth}
         <div class="role-h"><h3>Kế toán</h3><span class="tag">Người chi và ghi nhận</span></div>
         <ol class="flow">
           <li><div><span class="stage">Tạo</span><b>Lập đề nghị thanh toán</b> (như Quản lý HĐ) → <span class="btn-l">Lưu &amp; trình duyệt</span>. Hồ sơ không gắn nghiệm thu (VD tạm ứng) có mã <code>TT01-Số HĐ</code>.</div></li>
-          <li><div><span class="stage">Theo dõi</span><b>Lọc hồ sơ cần chi:</b> menu Thanh toán → nút lọc <span class="st s-wait">Chờ chi</span>. Đây là các đề nghị đã được Kế toán trưởng duyệt.</div></li>
+          <li><div><span class="stage">Nhận việc</span><b>Việc chi được giao:</b> Kế toán trưởng giao đề nghị cho bạn → chuông thông báo <i>“Được giao chi …”</i>. Bấm thông báo, hoặc menu Thanh toán → nút lọc <b>Giao cho tôi</b>. Đề nghị CHI chưa được giao thì chưa ghi nhận chi được (hiện “Chờ KTT giao việc”).</div></li>
           <li><div><span class="stage">Thanh toán</span><b>Nhận Giấy đề nghị đã ký</b> (<span class="btn-l">In ĐNTT</span> nếu cần in lại) và <b>chi tiền</b> qua ngân hàng hoặc quỹ.</div></li>
-          <li><div><span class="stage">Ghi nhận</span><b>Ghi nhận chi:</b> dòng hồ sơ → <span class="btn-l">Ghi nhận chi</span>, nhập <b>số tiền chi thực tế</b> (có thể khác đề nghị), ngày chi, số UNC, chứng từ kế toán. Chọn <b>Kết thúc hồ sơ</b> → <span class="st s-paid">Đã chi</span>, hoặc <b>Còn chi tiếp đợt sau</b> → <span class="st s-wait">Chi một phần</span>.<div class="path">Chi vượt số đề nghị bắt buộc ghi lý do. Ngày chi không được sau hôm nay.</div></div></li>
+          <li><div><span class="stage">Ghi nhận</span><b>Ghi nhận chi:</b> dòng hồ sơ → <span class="btn-l">Ghi nhận chi</span>, nhập <b>số tiền chi thực tế</b> (có thể khác đề nghị), ngày chi, số UNC, chứng từ kế toán. Chi nhiều lần: mỗi lần chi ghi nhận một lần, chọn <b>Còn chi tiếp</b> → <span class="st s-wait">Chi một phần</span>, lần sau bấm <span class="btn-l">Ghi nhận chi lần tiếp</span>. Chi đủ số đề nghị → tự chuyển <span class="st s-paid">Đã chi</span>.<div class="path">Chi vượt số đề nghị bắt buộc ghi lý do. Ngày chi không được sau hôm nay.</div></div></li>
+          <li><div><span class="stage">Hoàn thành</span><b>Kết thúc:</b> bấm <span class="btn-l">✓ Hoàn thành</span> ở dòng đề nghị → <span class="st s-paid">Đã chi</span>; Kế toán trưởng nhận thông báo số lần chi và tổng tiền.<div class="path">Kết thúc khi tổng đã chi còn thiếu so với đề nghị bắt buộc ghi lý do.</div></div></li>
           <li><div><span class="stage">Danh mục</span><b>Giữ thông tin chuyển khoản đúng:</b> Danh mục → Nhà cung cấp: số tài khoản, ngân hàng, chi nhánh (chỉ Kế toán sửa được); Cài đặt → Tài khoản ngân hàng của pháp nhân.</div></li>
         </ol>
         <div class="cant"><strong>Không làm:</strong> tạo / sửa hợp đồng, lập nghiệm thu, duyệt hồ sơ.</div>
@@ -387,6 +388,7 @@ html{scroll-behavior:smooth}
           <li><div><span class="stage">Duyệt</span><b>Duyệt hợp đồng:</b> chọn hồ sơ → xem giá trị, đối tác, tỷ lệ, tờ trình kèm theo; bấm link hợp đồng để xem hạng mục → <span class="btn-l">✓ Phê duyệt</span>, <span class="btn-l">↩ Trả lại</span> hoặc <span class="btn-l">✕ Từ chối</span> (hai nút sau bắt buộc ghi ý kiến).</div></li>
           <li><div><span class="stage">Duyệt</span><b>Duyệt nghiệm thu:</b> bấm <span class="btn-l">Xem chi tiết khối lượng</span> để kiểm tra khối lượng kỳ này, lũy kế, đơn giá từng hạng mục → phê duyệt. Đợt đã duyệt mới được lập đề nghị thanh toán.</div></li>
           <li><div><span class="stage">Duyệt</span><b>Duyệt đề nghị thanh toán:</b> bấm <span class="btn-l">Xem Giấy đề nghị thanh toán</span> để kiểm tra hóa đơn, khấu trừ, đơn vị hưởng → phê duyệt. Hồ sơ chuyển <span class="st s-wait">Chờ chi</span>.</div></li>
+          <li><div><span class="stage">Giao việc</span><b>Giao việc chi:</b> duyệt xong đề nghị CHI, form <b>Giao việc chi</b> tự mở → chọn Kế toán / Thủ quỹ, ghi chú (VD: chi 2 đợt). Giao sau: menu Thanh toán → lọc <b>Chưa giao người chi</b> → <span class="btn-l">Giao việc chi</span>. Đổi người giữa chừng: <span class="btn-l">Đổi người chi</span> (người cũ nhận thông báo).</div></li>
           <li><div><span class="stage">Ký</span><b>Ký bản in</b> ở ô Kế toán trưởng. Bản in ghi sẵn “Đã duyệt trên hệ thống: tên – ngày”.</div></li>
         </ol>
         <div class="cant"><strong>Duyệt cả:</strong> phụ lục hợp đồng, giải tỏa tiền giữ lại bảo hành. <strong>Lưu ý:</strong> không duyệt được hồ sơ do chính mình lập. <strong>Không làm:</strong> lập / sửa hồ sơ, ghi nhận chi.</div>
@@ -445,7 +447,7 @@ html{scroll-behavior:smooth}
           <tr><td class="grp" rowspan="6">Thanh toán</td><td><span class="st s-draft">Nháp</span></td><td>Bị trả lại</td><td>Người lập sửa và trình lại</td></tr>
           <tr><td><span class="st s-pend">Chờ duyệt</span></td><td>Đã trình</td><td>Kế toán trưởng</td></tr>
           <tr><td><span class="st s-wait">Chờ chi</span></td><td>Đã duyệt, tính vào “còn phải trả” và cảnh báo hạn</td><td>Người lập in ĐNTT ký; Kế toán chi và ghi nhận</td></tr>
-          <tr><td><span class="st s-wait">Chi một phần</span></td><td>Đã chi một phần</td><td>Kế toán ghi nhận lần chi tiếp</td></tr>
+          <tr><td><span class="st s-wait">Chi một phần</span></td><td>Đã chi một phần</td><td>Người được giao ghi nhận lần chi tiếp, hoặc bấm Hoàn thành</td></tr>
           <tr><td><span class="st s-paid">Đã chi</span></td><td>Kết thúc hồ sơ</td><td>—</td></tr>
           <tr><td><span class="st s-bad">Từ chối</span></td><td>Dừng, không chi</td><td>Lập đề nghị mới nếu cần</td></tr>
         </tbody>
