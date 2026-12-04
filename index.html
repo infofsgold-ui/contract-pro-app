@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-build="9b46d59795" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="vi" data-build="bdd3b0a6b3" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Contract Pro</title>
 <meta name="theme-color" content="#efeee7">
@@ -812,6 +812,9 @@ input.f.ro{background:var(--surface-3);color:var(--text-2)}
 .boq-tbl tr.chk-row td{background:var(--warn-soft)}.boq-tbl tr.fix-row td{background:var(--info-soft)}
 .guide-frame{overflow:hidden;padding:0}.guide-frame iframe{display:block;width:100%;height:calc(100vh - 210px);min-height:520px;border:0;border-radius:inherit;background:var(--surface)}
 @media(max-width:760px){.guide-frame iframe{height:calc(100vh - 260px)}}
+/* Biểu tượng trong nút chọn / liên kết file: luôn cỡ chữ, không giãn theo khung */
+.seg button{display:inline-flex;align-items:center;gap:5px}.seg button svg{width:14px;height:14px;flex:none}
+.file-link svg{flex:none}
 .pay-kind{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}.pay-kind .seg{align-self:flex-start;flex-wrap:wrap}
 </style>
 </head>
@@ -847,7 +850,7 @@ input.f.ro{background:var(--surface-3);color:var(--text-2)}
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts"></div>
 <script>
-window.CMP_BUILD = "9b46d59795";
+window.CMP_BUILD = "bdd3b0a6b3";
 window.CMP_API_URL = "https://script.google.com/macros/s/AKfycbzIXM_b0CbZELvNOamNOFe6tr680EO6qqebVB4QXlrVix1IrsRdfrxKp_sfOFSerFnB0g/exec";
 window.google = { script: { get run() {
   let ok = function () {}, fail = function () {};
@@ -3190,7 +3193,7 @@ function uploadInvoiceFile(id, no) {
     fields: [{name:'file', label:'File hóa đơn (PDF, tối đa ' + MAX_PDF_MB + ' MB)', type:'file', full:1, required:1}],
     onSubmit: async o => { if (!o.file) throw new Error('Chưa chọn file PDF.'); await callApi('uploadInvoiceFile', {invoice_id: id, file: o.file}); refresh('Đã tải file hóa đơn ' + no + '.'); }});
 }
-const fileLink = (url, text) => url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${icon('pdf')} ${esc(text)}</a>` : '';
+const fileLink = (url, text) => url ? `<a class="file-link" href="${esc(url)}" target="_blank" rel="noopener">${icon('pdf')} ${esc(text)}</a>` : '';
 function invoiceTable(rows, reqs) {
   const reqOf = {}; (reqs || []).forEach(r => reqOf[r.payment_request_id] = r);
   return table([
