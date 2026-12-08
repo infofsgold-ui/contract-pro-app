@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-build="73675761fb" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="vi" data-build="2e8d290a94" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Contract Pro</title>
 <meta name="theme-color" content="#efeee7">
@@ -854,7 +854,7 @@ input.f.ro{background:var(--surface-3);color:var(--text-2)}
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts"></div>
 <script>
-window.CMP_BUILD = "73675761fb";
+window.CMP_BUILD = "2e8d290a94";
 window.CMP_API_URL = "https://script.google.com/macros/s/AKfycbzIXM_b0CbZELvNOamNOFe6tr680EO6qqebVB4QXlrVix1IrsRdfrxKp_sfOFSerFnB0g/exec";
 window.google = { script: { get run() {
   let ok = function () {}, fail = function () {};
@@ -2092,6 +2092,7 @@ const CATS = {
     rows: () => (S.boot.lookups.contractTypes || []), usage: r => (S.boot.contracts || []).filter(c => c.contract_type === r.type_code).length,
     text: r => [r.type_code, r.type_name, r.description].join(' '),
     cols: [
+      {h:'Mục', f:r => `<span class="pill neu">${esc(r.report_section || 'B')}</span>`, w:'60px'},
       {h:'Thứ tự', f:r => `<span class="num">${esc(r.sort_order || '—')}</span>`, w:'70px'},
       {h:'Mã', f:r => `<span class="code">${esc(r.type_code)}</span>`},
       {h:'Tên loại', f:r => `${esc(r.type_name)}<div class="sub">${esc(r.description || '')}</div>`}
@@ -2116,6 +2117,9 @@ const CATS = {
     fields: r => [
       {name:'category_code', label:'Mã hạng mục', required:1, value:r.category_code, disabled:!!r._existing, hint: r._existing ? 'Mã không đổi được sau khi tạo' : 'VD: XD, VL, TV'},
       {name:'sort_order', label:'Thứ tự trong báo cáo', type:'number', value:r.sort_order},
+      {name:'report_section', label:'Thuộc mục (báo cáo dòng tiền)', type:'select', required:1, full:1, value: r.report_section || 'B',
+        options:[['B', 'B – Chi phí đầu tư xây dựng'], ['C', 'C – Chi phí marketing của dự án'], ['D', 'D – Chi phí bán hàng của dự án']],
+        hint:'Hạng mục chi phí là mục con của mục B / C / D trong Báo cáo dòng tiền'},
       {name:'category_name', label:'Tên hạng mục chi phí', required:1, full:1, value:r.category_name},
       {name:'description', label:'Mô tả', type:'textarea', full:1, value:r.description}
     ]
@@ -2267,28 +2271,38 @@ function partA(d, detailed) {
     ${d.A.rows.map(r => `<tr><td>${esc(r.contract_code)}</td><td>${esc(r.partner)}</td><td>${esc(r.scope)}</td>${cfNums(r)}</tr>`).join('') ||
       `<tr><td colspan="15" class="muted">Chưa có hợp đồng đầu vào trong phạm vi báo cáo.</td></tr>`}</tbody></table>`;
 }
-function partB(d, detailed) {
+// B / C / D: chi phí đầu ra theo mục báo cáo của hạng mục chi phí. C (marketing), D (bán hàng) chỉ hiện khi có hạng mục thuộc mục.
+// Đang lọc (chỉ B, hoặc C + D) thì hiện đủ các mục được chọn, kể cả chưa có hạng mục.
+const outSecs = d => { const want = d.sections || ['B', 'C', 'D'], f = !!d.section_filter;
+  return want.map(k => d[k]).filter(x => x && (f || x.code === 'B' || (x.groups || []).length)); };
+const SEC_FILTER_LABEL = {B: 'Chi phí trong quá trình xây dựng (B)', CD: 'Chi phí bán hàng (C + D)'};
+function partOut(sec, detailed, first) {
+  const intro = first ? 'Dòng tiền đầu ra: các hợp đồng công ty ký với thầu phụ / NCC và các khoản thanh toán' : '';
   if (!detailed) {
-    return `<div class="rp-sec">Dòng tiền đầu ra: các hợp đồng công ty ký với thầu phụ và các khoản thanh toán cho thầu phụ</div>
-      <table class="rp-table cf">${cfCols(['Mã phí', 'Đơn vị / Hạng mục'])}<thead>${CF_HEAD(['Mã phí', 'Đơn vị / Hạng mục'], 'trả')}</thead><tbody>
-      <tr class="tot"><td class="c">B</td><td>CHI PHÍ ĐẦU TƯ XÂY DỰNG</td>${cfNums(d.B.total)}</tr>
-      ${d.B.groups.map((g, i) => `<tr><td class="c">${i + 1}</td><td>${esc(g.name)}${g.rows.length ? ` <span class="sub">(${g.rows.length} HĐ)</span>` : ''}</td>${cfNums(g.total)}</tr>`).join('')}
+    return `${intro ? `<div class="rp-sec">${intro}</div>` : ''}
+      <table class="rp-table cf">${first ? cfCols(['Mã phí', 'Đơn vị / Hạng mục']) : cfCols(['Mã phí', 'Đơn vị / Hạng mục'])}${first ? `<thead>${CF_HEAD(['Mã phí', 'Đơn vị / Hạng mục'], 'trả')}</thead>` : ''}<tbody>
+      <tr class="tot"><td class="c">${sec.code}</td><td>${esc(sec.title)}</td>${cfNums(sec.total)}</tr>
+      ${sec.groups.map((g, i) => `<tr><td class="c">${sec.code}${i + 1}</td><td>${esc(g.name)}${g.rows.length ? ` <span class="sub">(${g.rows.length} HĐ)</span>` : ''}</td>${cfNums(g.total)}</tr>`).join('')}
       </tbody></table>`;
   }
-  return `<div class="rp-sec">B. Dòng tiền đầu ra: các hợp đồng công ty ký với thầu phụ</div>
+  return `<div class="rp-sec">${sec.code}. ${esc(sec.title.charAt(0) + sec.title.slice(1).toLowerCase())}${first ? ': các hợp đồng công ty ký với thầu phụ / NCC' : ''}</div>
     <table class="rp-table cf det">${cfCols(['Số hợp đồng', 'Đơn vị thực hiện', 'Phạm vi công việc'])}<thead>${CF_HEAD(['Số hợp đồng', 'Đơn vị thực hiện', 'Phạm vi công việc'], 'trả')}</thead><tbody>
-    <tr class="tot"><td class="c">B</td><td colspan="2">TỔNG CHI PHÍ</td>${cfNums(d.B.total)}</tr>
-    ${d.B.groups.filter(g => g.rows.length).map((g, i) => `<tr class="grp"><td class="c">${i + 1}</td><td colspan="2">${esc(g.name)}</td>${cfNums(g.total)}</tr>` +
+    <tr class="tot"><td class="c">${sec.code}</td><td colspan="2">TỔNG ${esc(sec.title)}</td>${cfNums(sec.total)}</tr>
+    ${sec.groups.filter(g => g.rows.length).map((g, i) => `<tr class="grp"><td class="c">${sec.code}${i + 1}</td><td colspan="2">${esc(g.name)}</td>${cfNums(g.total)}</tr>` +
       g.rows.map(r => `<tr><td>${esc(r.contract_code)}</td><td>${esc(r.partner)}</td><td>${esc(r.scope)}</td>${cfNums(r)}</tr>`).join('')).join('') ||
-      `<tr><td colspan="15" class="muted">Chưa có hợp đồng đầu ra trong phạm vi báo cáo.</td></tr>`}</tbody></table>`;
+      `<tr><td colspan="15" class="muted">Chưa có hợp đồng trong mục này.</td></tr>`}</tbody></table>`;
 }
+function partB(d, detailed) { return outSecs(d).map((sec, i) => partOut(sec, detailed, i === 0)).join(''); }
 function partC(d) {
+  const e = d.E || d.C, secs = outSecs(d), lbl = secs.map(x => x.code).join(' + ');
   return `<table class="rp-table rp-c"><tbody>
-    <tr class="tot"><td class="c">C</td><td>CHÊNH LỆCH (A − B): tiền đã thu − tiền đã chi</td>${rvCell(d.C.net, d.C.net < 0 ? 'neg' : '')}</tr>
-    <tr><td></td><td>Tiền đã thu (A) / Tiền đã chi (B)</td><td class="n">${rv(d.C.received)} / ${rv(d.C.spent)}</td></tr>
-    <tr><td></td><td>Công nợ còn phải thu (A) / Công nợ còn phải trả (B)</td><td class="n">${rv(d.C.receivable)} / ${rv(d.C.payable)}</td></tr>
+    <tr class="tot"><td class="c">E</td><td>CHÊNH LỆCH A − (${lbl}): tiền đã thu − tiền đã chi</td>${rvCell(e.net, e.net < 0 ? 'neg' : '')}</tr>
+    <tr><td></td><td>Tiền đã thu (A) / Tiền đã chi (${lbl})</td><td class="n">${rv(e.received)} / ${rv(e.spent)}</td></tr>
+    ${secs.length > 1 ? `<tr><td></td><td>Trong đó đã chi: ${secs.map(x => x.code + ' ' + rv(e['spent_' + x.code.toLowerCase()])).join(' · ')}</td><td></td></tr>` : ''}
+    <tr><td></td><td>Công nợ còn phải thu (A) / Công nợ còn phải trả (${lbl})</td><td class="n">${rv(e.receivable)} / ${rv(e.payable)}</td></tr>
   </tbody></table>`;
 }
+
 
 PAGES.reports = async function (tab) {
   tab = REPORT_TABS.some(t => t[0] === tab) ? tab : 'summary'; S.param = tab;
@@ -2310,6 +2324,8 @@ PAGES.reports = async function (tab) {
     <label>Pháp nhân<select class="f" id="rfCo"><option value="">Tất cả</option>${liveList(lk.companies, false, ui.company).map(c => `<option value="${esc(c.company_id)}" ${ui.company === c.company_id ? 'selected' : ''}>${esc(c.company_code || c.company_id)} – ${esc(c.company_name)}</option>`).join('')}</select></label>
     <label>Dự án<select class="f" id="rfPj"></select></label>
     <label>Tính đến ngày<input class="f" type="date" id="rfAsOf" value="${esc(ui.as_of)}"></label>
+    <label>Hạng mục chi phí<select class="f" id="rfSec">${[['', 'Tất cả (B + C + D)'], ['B', 'B – Chi phí trong quá trình xây dựng'], ['CD', 'C + D – Chi phí bán hàng (marketing + bán hàng)']]
+      .map(x => `<option value="${x[0]}" ${(ui.sections || '') === x[0] ? 'selected' : ''}>${x[1]}</option>`).join('')}</select></label>
     <label class="wide">Đề nghị thanh toán đợt này<select class="f" id="rfReq"></select></label>
   </div></div>
   <div id="rpBody"><div class="loading"><div class="spinner"></div>Đang tính báo cáo…</div></div>`;
@@ -2322,16 +2338,17 @@ PAGES.reports = async function (tab) {
   const load = async () => {
     qs('#rpBody').innerHTML = '<div class="loading"><div class="spinner"></div>Đang tính báo cáo…</div>';
     try {
-      data = await callApiFast('cashflowReport', {company_id: ui.company, project_id: ui.project, as_of: ui.as_of, payment_request_id: ui.request});
+      data = await callApiFast('cashflowReport', {company_id: ui.company, project_id: ui.project, as_of: ui.as_of, payment_request_id: ui.request, sections: ui.sections || ''});
       if (!qs('#rpBody')) return; // đã rời trang báo cáo
       qs('#rpBody').innerHTML = `<div class="rp-paper ${tab}">${tab === 'summary'
-        ? reportHeader(data, 'BẢNG THEO DÕI DÒNG TIỀN') + partA(data, false) + partB(data, false) + partC(data) + reportSign(data)
-        : reportHeader(data, 'BẢNG THEO DÕI DÒNG TIỀN – CHI TIẾT') + partA(data, true) + partB(data, true) + partC(data) + reportSign(data)}</div>`;
+        ? reportHeader(data, 'BẢNG THEO DÕI DÒNG TIỀN' + (data.section_filter ? ' – ' + SEC_FILTER_LABEL[data.section_filter].toUpperCase() : '')) + partA(data, false) + partB(data, false) + partC(data) + reportSign(data)
+        : reportHeader(data, 'BẢNG THEO DÕI DÒNG TIỀN – CHI TIẾT' + (data.section_filter ? ' – ' + SEC_FILTER_LABEL[data.section_filter].toUpperCase() : '')) + partA(data, true) + partB(data, true) + partC(data) + reportSign(data)}</div>`;
     } catch (e) { if (qs('#rpBody')) qs('#rpBody').innerHTML = `<div class="card"><div class="empty">${icon('alert')}${esc(e.message)}</div></div>`; }
   };
   qs('#rfCo').onchange = e => { ui.company = e.target.value; if (ui.project && !projOpts().some(p => p.project_id === ui.project)) ui.project = ''; ui.request = ''; fillPj(); fillReq(); load(); };
   qs('#rfPj').onchange = e => { ui.project = e.target.value; ui.request = ''; fillReq(); load(); };
   qs('#rfAsOf').onchange = e => { if (e.target.value) { ui.as_of = e.target.value; load(); } };
+  qs('#rfSec').onchange = e => { ui.sections = e.target.value; load(); };
   qs('#rfReq').onchange = e => { ui.request = e.target.value; load(); };
   qs('#rpPrint').onclick = () => { if (data) window.print(); };
   qs('#rpXlsx').onclick = async () => { if (!data) return; try { await exportCashflow(data); } catch (e) { toast(e.message, true); } };
@@ -2357,24 +2374,26 @@ async function exportCashflow(d) {
   const sign = [[], ['', 'PHÒNG TÀI CHÍNH - KẾ TOÁN', '', '', '', '', '', '', '', '', 'NGƯỜI LẬP'], ['', '', '', '', '', '', '', '', '', '', d.generated_by]];
   // Sheet 1.1
   const y = d.years;
-  const s1 = [...head('BẢNG THEO DÕI DÒNG TIỀN'), ...req,
+  const fl = d.section_filter ? ' - ' + SEC_FILTER_LABEL[d.section_filter].toUpperCase() : '';
+  const s1 = [...head('BẢNG THEO DÕI DÒNG TIỀN' + fl), ...req,
     ['Dòng tiền đầu vào: các hợp đồng / thu tiền của công ty ký với Tổng thầu hoặc Chủ đầu tư'],
     ['STT', 'Nội dung', ...y.map(k => 'Năm ' + k), 'Giá trị chưa VAT', 'Giá trị sau VAT', 'Ghi chú'],
     ['A', 'TỔNG TIỀN THU', ...y.map(k => num(d.A.total.by_year[k])), num(d.A.total.paid_excl), num(d.A.total.paid), ''],
     ...d.A.rows.map((r, i) => ['A' + (i + 1), r.contract_code + ' – ' + r.partner, ...y.map(k => num(r.by_year[k])), num(r.paid / (1 + r.vat_rate / 100)), num(r.paid),
       'HĐ ' + num(r.contract_incl) + ' · NT ' + num(r.accepted_incl) + ' · Còn phải thu ' + num(r.debt)]),
     [], ['Dòng tiền đầu ra: các hợp đồng công ty ký với thầu phụ và các khoản thanh toán cho thầu phụ'],
-    ...cfh('Mã phí', 'Hạng mục'), ['B', 'CHI PHÍ ĐẦU TƯ XÂY DỰNG', ...nums(d.B.total)],
-    ...d.B.groups.map((g, i) => [i + 1, g.name, ...nums(g.total)]),
-    [], ['C', 'CHÊNH LỆCH (A - B): tiền đã thu - tiền đã chi', num(d.C.net)], ['', 'Tiền đã thu (A)', num(d.C.received)], ['', 'Tiền đã chi (B)', num(d.C.spent)], ...sign];
+    ...cfh('Mã phí', 'Hạng mục'),
+    ...outSecs(d).flatMap(sec => [[sec.code, sec.title, ...nums(sec.total)], ...sec.groups.map((g, i) => [sec.code + (i + 1), g.name, ...nums(g.total)])]),
+    [], ['E', 'CHÊNH LỆCH A - (' + outSecs(d).map(x => x.code).join(' + ') + '): tiền đã thu - tiền đã chi', num(d.E.net)], ['', 'Tiền đã thu (A)', num(d.E.received)],
+    ['', 'Tiền đã chi (' + outSecs(d).map(x => x.code).join(' + ') + ')', num(d.E.spent)], ...sign];
   // Sheet 1.2
-  const s2 = [...head('BẢNG THEO DÕI DÒNG TIỀN - CHI TIẾT'), ...req,
+  const s2 = [...head('BẢNG THEO DÕI DÒNG TIỀN - CHI TIẾT' + fl), ...req,
     ['A. Dòng tiền đầu vào: hợp đồng công ty ký với Tổng thầu hoặc Chủ đầu tư'], ...cfh('Số hợp đồng', 'Bên giao thầu', 'Phạm vi công việc'),
     ['A', 'TỔNG TIỀN THU', '', ...nums(d.A.total)], ...d.A.rows.map(r => [r.contract_code, r.partner, r.scope, ...nums(r)]),
-    [], ['B. Dòng tiền đầu ra: hợp đồng công ty ký với thầu phụ'], ...cfh('Số hợp đồng', 'Đơn vị thực hiện', 'Phạm vi công việc'),
-    ['B', 'TỔNG CHI PHÍ', '', ...nums(d.B.total)],
-    ...d.B.groups.filter(g => g.rows.length).flatMap((g, i) => [[i + 1, g.name, '', ...nums(g.total)], ...g.rows.map(r => [r.contract_code, r.partner, r.scope, ...nums(r)])]),
-    [], ['C', 'CHÊNH LỆCH (A - B)', '', num(d.C.net)], ...sign];
+    ...outSecs(d).flatMap(sec => [[], [sec.code + '. ' + sec.title], ...cfh('Số hợp đồng', 'Đơn vị thực hiện', 'Phạm vi công việc'),
+      [sec.code, 'TỔNG ' + sec.title, '', ...nums(sec.total)],
+      ...sec.groups.filter(g => g.rows.length).flatMap((g, i) => [[sec.code + (i + 1), g.name, '', ...nums(g.total)], ...g.rows.map(r => [r.contract_code, r.partner, r.scope, ...nums(r)])])]),
+    [], ['E', 'CHÊNH LỆCH A - (' + outSecs(d).map(x => x.code).join(' + ') + ')', '', num(d.E.net)], ...sign];
   const wb = X.utils.book_new();
   const fmt = (ws, widths) => { ws['!cols'] = widths.map(w => ({wch: w}));
     Object.keys(ws).forEach(a => { if (a[0] !== '!' && ws[a].t === 'n') ws[a].z = '#,##0'; }); return ws; };
@@ -2928,7 +2947,7 @@ function newContract(rec) {
         options:[['FIXED', 'Cố định – KL, đơn giá không đổi; thay đổi bắt buộc qua phụ lục'], ['ESTIMATED', 'Tạm tính – KL / đơn giá tăng giảm, chốt khi nghiệm thu, bàn giao'], ['FRAMEWORK', 'Nguyên tắc – thực hiện theo đơn đặt hàng từng giai đoạn (2 bên ký trước)']],
         hint:'Quyết định cách nghiệm thu với NCC. Không đổi được sau khi đã có nghiệm thu.'},
       {name:'contract_direction', label:'Loại dòng tiền', type:'select', required:1, value:'OUT', options:Object.entries(S.boot.contractDirections || {OUT:'Đầu ra', IN:'Đầu vào'}), hint:'Đầu ra: pháp nhân ký với thầu phụ / NCC (chi tiền). Đầu vào: ký với Tổng thầu / CĐT (thu tiền).'},
-      {name:'cost_category', label:'Hạng mục chi phí', type:'select', options:(S.boot.lookups.costCategories || []).filter(c => c.status === 'ACTIVE').map(c => [c.category_code, c.category_name]), hint:'Nhóm trong báo cáo dòng tiền đầu ra'},
+      {name:'cost_category', label:'Hạng mục chi phí', type:'select', options:(S.boot.lookups.costCategories || []).filter(c => c.status === 'ACTIVE').map(c => [c.category_code, (c.report_section || 'B') + ' · ' + c.category_name]), hint:'Nhóm trong báo cáo dòng tiền đầu ra: B – Chi phí đầu tư xây dựng, C – Marketing, D – Bán hàng'},
       {name:'contract_name', label:'Tên hợp đồng', required:1, full:1},
       {name:'company_id', label:'Pháp nhân ký', type:'select', required:1, options:cos},
       {name:'project_id', label:'Dự án', type:'select', required:1, options:projectsOf(), hint:'Chọn pháp nhân trước để lọc dự án'},
@@ -5751,10 +5770,18 @@ function accDetailField(opts) {
   const draw = () => {
     const note = !on() && st.cid && !opts.acceptanceId; // chỉ nhắc khi lập đợt mới
     root.hidden = !on() && !note && !FW(); setValueMode();
+    // Lý do khi lũy kế nghiệm thu vượt giá trị HĐ (tạm tính / nguyên tắc nhập tổng giá trị – không có bảng hạng mục).
+    const valReason = () => !opts.acceptanceId && (EST() || FW()) && !st.all.length ? `<label class="full" style="display:block;margin-top:8px"><span class="small"><b>Lý do nghiệm thu vượt giá trị hợp đồng</b> (chỉ cần khi lũy kế vượt giá trị HĐ)</span>
+      <textarea class="f" name="variance_reason" placeholder="VD: Khối lượng thực tế tăng, 2 bên đã ký xác nhận…">${esc(st.reason || '')}</textarea></label>` : '';
     if (!on() && FW()) {
       root.hidden = false;
-      root.innerHTML = orderSel() + (st.all.length && st.orderId ? '<div class="muted small">Đơn này không có hạng mục.</div>' : st.all.length ? '<div class="muted small">Chọn đơn để nhập khối lượng nghiệm thu theo từng hạng mục của đơn.</div>' : '');
+      root.innerHTML = orderSel() + (st.all.length && st.orderId ? '<div class="muted small">Đơn này không có hạng mục.</div>' : st.all.length ? '<div class="muted small">Chọn đơn để nhập khối lượng nghiệm thu theo từng hạng mục của đơn.</div>' : '') + valReason();
       bindOrder(); return;
+    }
+    if (!on() && EST() && st.cid) {
+      root.hidden = false;
+      root.innerHTML = `<div class="form-section">Hợp đồng tạm tính<small>Nhập tổng giá trị nghiệm thu. Lũy kế được vượt giá trị hợp đồng khi ghi lý do; giá trị cuối cùng chốt khi quyết toán / bàn giao.</small></div>` + valReason();
+      return;
     }
     if (!on()) {
       if (!note) { root.innerHTML = ''; return; }
