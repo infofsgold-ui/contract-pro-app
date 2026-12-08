@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-build="2e8d290a94" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="vi" data-build="d0653bd703" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Contract Pro</title>
 <meta name="theme-color" content="#efeee7">
@@ -816,6 +816,8 @@ input.f.ro{background:var(--surface-3);color:var(--text-2)}
 .seg button{display:inline-flex;align-items:center;gap:5px}.seg button svg{width:14px;height:14px;flex:none}
 .file-link svg{flex:none}
 .row-acts{display:contents}
+.modal-layer .overlay{z-index:120}
+.combo-add{margin-top:6px;align-self:flex-start}
 /* Biểu tượng nhỏ đi kèm dòng phụ trong bảng (người chi, hạng mục phụ lục…): cỡ chữ, không giãn theo ô */
 .sub svg{width:13px;height:13px;flex:none;vertical-align:-2px}
 .card-note{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);font-size:13px;line-height:1.5}
@@ -854,7 +856,7 @@ input.f.ro{background:var(--surface-3);color:var(--text-2)}
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts"></div>
 <script>
-window.CMP_BUILD = "2e8d290a94";
+window.CMP_BUILD = "d0653bd703";
 window.CMP_API_URL = "https://script.google.com/macros/s/AKfycbzIXM_b0CbZELvNOamNOFe6tr680EO6qqebVB4QXlrVix1IrsRdfrxKp_sfOFSerFnB0g/exec";
 window.google = { script: { get run() {
   let ok = function () {}, fail = function () {};
@@ -1113,7 +1115,9 @@ function toast(msg, err) {
   const t = document.createElement('div'); t.className = 'toast' + (err ? ' err' : ''); t.textContent = msg;
   qs('#toasts').appendChild(t); setTimeout(() => t.remove(), err ? 6000 : 3500);
 }
-function closeModal() { qs('#modalRoot').innerHTML = ''; }
+function closeModal() { qsa('.modal-layer').forEach(x => x.remove()); qs('#modalRoot').innerHTML = ''; }
+// Lớp hộp thoại phụ (chồng lên hộp thoại đang mở).
+function modalLayer() { const d = document.createElement('div'); d.className = 'modal-layer'; document.body.appendChild(d); return d; }
 // fields: [{name,label,type,options:[[v,l]],required,full,hint,value,min,step}]
 function openForm(opts) {
   const fieldHtml = f => {
@@ -1129,7 +1133,7 @@ function openForm(opts) {
         <input class="f combo-in" type="text" autocomplete="off" spellcheck="false" placeholder="${esc(f.placeholder || 'Gõ tên, mã hoặc MST để tìm…')}" value="${esc(cur ? cur[1] : '')}"
           role="combobox" aria-expanded="false" aria-autocomplete="list" aria-label="${esc(f.label)}"${dis}>
         <input type="hidden" name="${esc(f.name)}" value="${esc(cur ? cur[0] : '')}">
-        <div class="combo-list" role="listbox" hidden></div></div>`;
+        <div class="combo-list" role="listbox" hidden></div></div>${f.onAdd ? `<button type="button" class="btn sm ghost combo-add" data-add="${esc(f.name)}">${icon('plus')} ${esc(f.addLabel || 'Thêm mới')}</button>` : ''}`;
     }
     else if (f.type === 'file') input =`<input class="f file" name="${f.name}" type="file" accept="${f.accept || 'application/pdf,.pdf'}">`;
     else if (f.type === 'select') input = `<select class="f" name="${f.name}" ${f.required ? 'required' : ''}${dis}><option value="">— Chọn —</option>${(f.options || []).map(o => `<option value="${esc(o[0])}" ${String(o[0]) === String(v) ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select>`;
@@ -1138,28 +1142,32 @@ function openForm(opts) {
     else input = `<input class="f" name="${f.name}" type="${f.type || 'text'}" value="${esc(v)}" ${f.required ? 'required' : ''}${dis} ${f.min != null ? `min="${f.min}"` : ''} ${f.max != null ? `max="${f.max}"` : ''} ${f.type === 'number' ? `step="${f.step || 'any'}"` : ''}>`;
     return `<label class="${f.full ? 'full' : ''}"><span>${esc(f.label)}${req}</span>${input}${f.hint ? `<span class="hint">${esc(f.hint)}</span>` : ''}</label>`;
   };
-  qs('#modalRoot').innerHTML = `<div class="overlay" id="ov"><form class="modal${opts.wide ? ' wide' : ''}" id="mf" novalidate>
+  // opts.layer: form phụ mở CHỒNG lên form đang mở (VD: thêm NCC ngay trong form Tạo hợp đồng) – form dưới giữ nguyên dữ liệu.
+  const R = opts.layer ? modalLayer() : qs('#modalRoot'), close = opts.layer ? () => R.remove() : closeModal;
+  R.innerHTML = `<div class="overlay" id="ov"><form class="modal${opts.wide ? ' wide' : ''}" id="mf" novalidate>
     <div class="modal-head"><h3>${esc(opts.title)}</h3><button type="button" class="icon-btn" id="mx" aria-label="Đóng">${icon('x')}</button></div>
     <div class="modal-body">${opts.intro ? `<p class="muted small" style="margin:0 0 14px">${opts.intro}</p>` : ''}<div class="form-grid">${opts.fields.map(fieldHtml).join('')}${opts.calc ? '<div class="calc" id="calc"></div>' : ''}</div></div>
     <div class="modal-foot"><button type="button" class="btn ghost" id="mc">Hủy</button><button class="btn" id="ms">${esc(opts.submit || 'Lưu')}</button></div>
   </form></div>`;
-  const form = qs('#mf');
+  const form = qs('#mf', R);
   const read = () => { const o = {}; new FormData(form).forEach((v, k) => { if (!(v instanceof File)) o[k] = v; }); opts.fields.forEach(f => { if (f.type === 'number' && o[f.name] !== '') o[f.name] = Number(o[f.name]); if (f.type === 'money' && f.name in o) o[f.name] = parseMoney(o[f.name]); }); return o; };
-  const recalc = () => { if (opts.calc) qs('#calc').innerHTML = opts.calc(read()); };
+  const recalc = () => { if (opts.calc) qs('#calc', R).innerHTML = opts.calc(read()); };
   // Định dạng ô tiền trước khi tính lại (bắt ở pha capture để chạy trước recalc) – áp dụng cả cho dòng thêm động.
   form.addEventListener('input', e => { if (e.target.matches && e.target.matches('[data-money]')) formatMoneyEl(e.target); }, true);
   form.addEventListener('input', recalc); form.addEventListener('change', e => { if (opts.onChange) opts.onChange(e, form, read()); recalc(); });
-  opts.fields.forEach(f => { if (f.type === 'combo') bindCombo(form, f); if (f.init) f.init(form, recalc); });
+  opts.fields.forEach(f => { if (f.type === 'combo') bindCombo(form, f); if (f.init) f.init(form, recalc);
+    const ab = f.onAdd && qs(`[data-add="${f.name}"]`, form);
+    if (ab) ab.onclick = e => { e.preventDefault(); const box = qs(`[data-combo="${f.name}"]`, form); f.onAdd(form, o => box && box._comboAdd && box._comboAdd(o)); }; });
   recalc();
-  qs('#mx').onclick = qs('#mc').onclick = closeModal;
-  qs('#ov').addEventListener('mousedown', e => { if (e.target.id === 'ov') closeModal(); });
+  qs('#mx', R).onclick = qs('#mc', R).onclick = close;
+  qs('#ov', R).addEventListener('mousedown', e => { if (e.target.id === 'ov') close(); });
   const first = form.querySelector('input,select,textarea'); if (first) first.focus();
   form.onsubmit = async e => {
     e.preventDefault();
     const missing = opts.fields.filter(f => f.required && !['custom','file','section'].includes(f.type) && !String(form.elements[f.name].value).trim());
     if (missing.length) { toast('Vui lòng nhập: ' + missing.map(f => f.label).join(', '), true);
       const m = missing[0]; (m.type === 'combo' ? qs(`[data-combo="${m.name}"] .combo-in`, form) : form.elements[m.name]).focus(); return; }
-    const btn = qs('#ms'); btn.disabled = true; btn.textContent = 'Đang lưu…';
+    const btn = qs('#ms', R); btn.disabled = true; btn.textContent = 'Đang lưu…';
     try {
       const o = read();
       for (const f of opts.fields) {
@@ -1167,7 +1175,7 @@ function openForm(opts) {
         if (f.type === 'file') { const file = form.elements[f.name].files[0]; o[f.name] = file ? await readPdf(file) : null;
           if (f.required && !file) throw new Error('Vui lòng chọn file: ' + f.label); }
       }
-      await opts.onSubmit(o); closeModal();
+      await opts.onSubmit(o); close();
     }
     catch (err) { toast(err.message, true); btn.disabled = false; btn.textContent = opts.submit || 'Lưu'; }
   };
@@ -1195,6 +1203,9 @@ function bindCombo(form, f) {
     hid.value = o ? o.v : ''; text.value = o ? o.label : '';
     open(false); hid.dispatchEvent(new Event('change', {bubbles: true}));
   };
+  // Thêm một lựa chọn mới (VD: NCC vừa tạo trong form phụ) và chọn luôn.
+  box._comboAdd = o => { const x = {v: String(o[0]), label: o[1], sub: o[2] || '', key: foldTxt(o[0] + ' ' + o[1] + ' ' + (o[2] || ''))};
+    const i = opts.findIndex(y => y.v === x.v); if (i >= 0) opts[i] = x; else opts.push(x); choose(x); };
   const mark = () => qsa('.combo-opt', list).forEach((el, i) => { el.classList.toggle('on', i === active); if (i === active) el.scrollIntoView({block: 'nearest'}); });
   text.addEventListener('focus', () => { text.select(); render(); });
   text.addEventListener('input', () => { if (hid.value) { hid.value = ''; hid.dispatchEvent(new Event('change', {bubbles: true})); } render(); });
@@ -2092,7 +2103,6 @@ const CATS = {
     rows: () => (S.boot.lookups.contractTypes || []), usage: r => (S.boot.contracts || []).filter(c => c.contract_type === r.type_code).length,
     text: r => [r.type_code, r.type_name, r.description].join(' '),
     cols: [
-      {h:'Mục', f:r => `<span class="pill neu">${esc(r.report_section || 'B')}</span>`, w:'60px'},
       {h:'Thứ tự', f:r => `<span class="num">${esc(r.sort_order || '—')}</span>`, w:'70px'},
       {h:'Mã', f:r => `<span class="code">${esc(r.type_code)}</span>`},
       {h:'Tên loại', f:r => `${esc(r.type_name)}<div class="sub">${esc(r.description || '')}</div>`}
@@ -2110,6 +2120,7 @@ const CATS = {
     rows: () => (S.boot.lookups.costCategories || []), usage: r => (S.boot.contracts || []).filter(c => c.cost_category === r.category_code).length,
     text: r => [r.category_code, r.category_name, r.description].join(' '),
     cols: [
+      {h:'Mục', f:r => `<span class="pill neu">${esc(r.report_section || 'B')}</span>`, w:'60px'},
       {h:'Thứ tự', f:r => `<span class="num">${esc(r.sort_order || '—')}</span>`, w:'70px'},
       {h:'Mã', f:r => `<span class="code">${esc(r.category_code)}</span>`},
       {h:'Tên hạng mục', f:r => `${esc(r.category_name)}<div class="sub">${esc(r.description || '')}</div>`}
@@ -2952,7 +2963,8 @@ function newContract(rec) {
       {name:'company_id', label:'Pháp nhân ký', type:'select', required:1, options:cos},
       {name:'project_id', label:'Dự án', type:'select', required:1, options:projectsOf(), hint:'Chọn pháp nhân trước để lọc dự án'},
       {name:'supplier_id', label:'Nhà cung cấp / đối tác (thầu phụ, NCC hoặc Tổng thầu / CĐT)', type:'combo', required:1, full:1,
-        placeholder:'Gõ tên, mã hoặc mã số thuế để tìm…', emptyHint:'Thêm NCC mới tại Hệ thống › Danh mục › Nhà cung cấp.',
+        placeholder:'Gõ tên, mã hoặc mã số thuế để tìm…', emptyHint: ((S.boot.catalog || {}).DM_SUPPLIER || {}).canEdit ? 'Bấm “+ Thêm NCC / KH mới” bên dưới.' : 'Liên hệ Quản lý HĐ / Kế toán để thêm đối tác.',
+        ...(((S.boot.catalog || {}).DM_SUPPLIER || {}).canEdit ? {addLabel: 'Thêm NCC / KH mới', onAdd: (form, add) => quickAddSupplier(form, add)} : {}),
         options:S.boot.lookups.suppliers.filter(s => keep(s.status, s.supplier_id, rec && rec.supplier_id)).sort((a, b) => String(a.supplier_name).localeCompare(String(b.supplier_name), 'vi'))
           .map(s => [s.supplier_id, s.supplier_name, 'Mã ' + s.supplier_code + (s.tax_code && s.tax_code !== s.supplier_code ? ' · MST ' + s.tax_code : '')])},
       {name:'package_name', label:'Gói thầu / hạng mục', required:1},
@@ -3185,6 +3197,21 @@ function cancelOrderUi(orderId) {
   openForm({title: 'Hủy đơn ' + (o.order_no || ''), submit: 'Hủy đơn', intro: 'Chỉ hủy được đơn chưa có đợt nghiệm thu.',
     fields: [{name:'reason', label:'Lý do hủy', type:'textarea', full:1, required:1}],
     onSubmit: async v => { await callApi('cancelOrder', {order_id: orderId, reason: v.reason}); S.ui.contract = {tab: 'orders', id: o.contract_id}; refresh('Đã hủy đơn ' + (o.order_no || '') + '.'); }});
+}
+// Thêm nhanh đối tác (NCC / thầu phụ / CĐT / Tổng thầu) ngay trong form hợp đồng: form phụ chồng lên, lưu xong tự chọn đối tác mới.
+function quickAddSupplier(form, add) {
+  const typed = ((qs('[data-combo="supplier_id"] .combo-in', form) || {}).value || '').trim();
+  const fields = CATS.DM_SUPPLIER.fields({supplier_name: typed});
+  openForm({layer: true, title: 'Thêm đối tác mới (NCC / KH)', submit: 'Lưu & chọn cho hợp đồng',
+    intro: 'Đối tác được lưu vào Danh mục › Đối tác và chọn ngay cho hợp đồng đang tạo – thông tin hợp đồng bạn đã nhập vẫn giữ nguyên.',
+    fields: fields,
+    onSubmit: async o => {
+      o.supplier_code = String(o.supplier_code || '').trim(); o.status = 'ACTIVE';
+      const r = await callApi('saveCatalog', {table: 'DM_SUPPLIER', record: o});
+      (S.boot.lookups.suppliers = S.boot.lookups.suppliers || []).push(r);
+      add([r.supplier_id, r.supplier_name, 'Mã ' + r.supplier_code + (r.tax_code && r.tax_code !== r.supplier_code ? ' · MST ' + r.tax_code : '')]);
+      toast('Đã thêm đối tác ' + r.supplier_name + ' và chọn cho hợp đồng.');
+    }});
 }
 function newAppendix(contractId) {
   const c = L.contract(contractId);
@@ -4108,7 +4135,7 @@ document.addEventListener('click', e => { if (!e.target.closest('#notifPop') && 
 qs('#globalSearch').addEventListener('keydown', e => { if (e.key === 'Enter') { (S.ui.contracts || (S.ui.contracts = {q:'', status:'', company:''})).q = e.target.value; go('contracts'); } });
 document.addEventListener('keydown', e => {
   if (e.key === '/' && !/input|textarea|select/i.test(document.activeElement.tagName)) { e.preventDefault(); qs('#globalSearch').focus(); }
-  if (e.key === 'Escape') closeModal();
+  if (e.key === 'Escape') { const top = qsa('.modal-layer').pop(); if (top) top.remove(); else closeModal(); }
 });
 
 // Link "Mở hồ sơ để duyệt" trong email: ?duyet=<loại>~<mã> (Pages lưu vào sessionStorage trước khi xóa khỏi địa chỉ).
