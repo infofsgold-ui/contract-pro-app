@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-build="bcbb28aecd" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="vi" data-build="76505079e7" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Contract Pro</title>
 <meta name="theme-color" content="#efeee7">
@@ -876,7 +876,7 @@ input.f.ro{background:var(--surface-3);color:var(--text-2)}
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts"></div>
 <script>
-window.CMP_BUILD = "bcbb28aecd";
+window.CMP_BUILD = "76505079e7";
 window.CMP_API_URL = "https://script.google.com/macros/s/AKfycbzIXM_b0CbZELvNOamNOFe6tr680EO6qqebVB4QXlrVix1IrsRdfrxKp_sfOFSerFnB0g/exec";
 window.google = { script: { get run() {
   let ok = function () {}, fail = function () {};
@@ -1065,7 +1065,7 @@ const icon = (k, cls) => `<svg ${cls ? `class="${cls}"` : ''} viewBox="0 0 24 24
 const ST = {
   DRAFT:['Nháp','neu'], PENDING:['Chờ duyệt','warn'], WAITING:['Chưa đến lượt','neu'], APPROVED:['Đã duyệt','ok'],
   REJECTED:['Từ chối','bad'], RETURNED:['Trả lại','warn'], SKIPPED:['Bỏ qua','neu'],
-  HANDOVER:['Bàn giao','vio'], ACTIVE:['Đang thực hiện','ok'], COMPLETED:['Hoàn thành','info'], TERMINATED:['Chấm dứt','bad'], CLOSED:['Đã đóng','neu'],
+  HANDOVER:['Bàn giao','vio'], ACTIVE:['Đang thực hiện','ok'], COMPLETED:['Hoàn thành','info'], TERMINATED:['Chấm dứt','bad'], CLOSED:['Đã thanh lý','neu'],
   VOID:['Hủy','neu'], PAID:['Đã chi','info'], PART_PAID:['Chi một phần','vio'], CANCELLED:['Đã hủy','neu'],
   EXPIRING:['Sắp hết hạn','warn'], EXPIRED:['Hết hạn','bad'], RELEASED:['Đã giải tỏa','info'], CLAIM:['Đang khiếu nại','bad'],
   RECEIVED:['Đã nhận','neu'], VERIFIED:['Đã kiểm tra','ok'], USED:['Đã dùng','info'], OPEN:['Còn dư','warn'], PARTIAL:['Thu hồi một phần','vio']
@@ -1141,7 +1141,8 @@ function modalLayer() { const d = document.createElement('div'); d.className = '
 // fields: [{name,label,type,options:[[v,l]],required,full,hint,value,min,step}]
 function openForm(opts) {
   const fieldHtml = f => {
-    if (f.type === 'section') return `<div class="form-section">${esc(f.label)}${f.hint ? `<small>${esc(f.hint)}</small>` : ''}</div>`;
+    const grp = f.group ? ` data-group="${esc(f.group)}" hidden` : '';
+    if (f.type === 'section') return `<div class="form-section"${grp}>${esc(f.label)}${f.hint ? `<small>${esc(f.hint)}</small>` : ''}</div>`;
     if (f.type === 'custom') return `<div class="full">${f.render()}</div>`;
     const req = f.required ? ' <span class="req">*</span>' : '';
     const v = f.value == null ? '' : f.value;
@@ -1160,7 +1161,7 @@ function openForm(opts) {
     else if (f.type === 'money') input = `<input class="f money" name="${f.name}" type="text" inputmode="numeric" autocomplete="off" value="${esc(fmtMoneyText(v))}" ${f.required ? 'required' : ''}${dis} data-money>`;
     else if (f.type === 'textarea') input = `<textarea class="f" name="${f.name}" ${f.required ? 'required' : ''}${dis}>${esc(v)}</textarea>`;
     else input = `<input class="f" name="${f.name}" type="${f.type || 'text'}" value="${esc(v)}" ${f.required ? 'required' : ''}${dis} ${f.min != null ? `min="${f.min}"` : ''} ${f.max != null ? `max="${f.max}"` : ''} ${f.type === 'number' ? `step="${f.step || 'any'}"` : ''}>`;
-    return `<label class="${f.full ? 'full' : ''}"><span>${esc(f.label)}${req}</span>${input}${f.hint ? `<span class="hint">${esc(f.hint)}</span>` : ''}</label>`;
+    return `<label class="${f.full ? 'full' : ''}"${grp}><span>${esc(f.label)}${req}</span>${input}${f.hint ? `<span class="hint">${esc(f.hint)}</span>` : ''}</label>`;
   };
   // opts.layer: form phụ mở CHỒNG lên form đang mở (VD: thêm NCC ngay trong form Tạo hợp đồng) – form dưới giữ nguyên dữ liệu.
   const R = opts.layer ? modalLayer() : qs('#modalRoot'), close = opts.layer ? () => R.remove() : closeModal;
@@ -1729,6 +1730,7 @@ PAGES.contract = async function (id) {
           ${submitBtn('CONTRACT', c)}${pendingC && ((S.boot.workflow.WAIT || {})['CONTRACT|' + id] || []).length ? `<span class="muted small" style="align-self:center">Chờ: ${esc(S.boot.workflow.WAIT['CONTRACT|' + id].join(', '))}</span>` : ''}
           ${canRole('CONTRACT') && !pendingC && (isOpen || S.boot.user.role === 'ADMIN') ? `<button class="btn ghost" onclick="editContract()">${icon('edit')} Sửa hợp đồng</button>` : ''}
           ${isOpen && canRole('CONTRACT') ? `<button class="btn ghost" onclick="newAppendix('${esc(id)}')">${icon('plus')} Phụ lục</button>` : ''}
+          ${['ACTIVE','COMPLETED'].includes(c.status) && canRole('CONTRACT') ? `<button class="btn ghost" onclick="liquidateUi('${esc(id)}')">${icon('flag')} Thanh lý HĐ</button>` : ''}
           ${isOpen && approvedC && canRole('CONTRACT') ? `<button class="btn ghost" onclick="newAcceptance('${esc(id)}')">${icon('plus')} Nghiệm thu</button>` : ''}
           ${isOpen && approvedC && canRole('CONTRACT','ACCOUNTANT') ? `<button class="btn ghost" onclick="startAdvanceRequest('${esc(id)}')">${icon('plus')} Tạm ứng</button>` : ''}
           ${isOpen && approvedC && canRole('CONTRACT','ACCOUNTANT') ? `<button class="btn" onclick="newPaymentRequest('${esc(id)}')">${icon('plus')} ${isIn(c.contract_direction) ? 'Lập đề nghị thu' : 'Lập đề nghị thanh toán'}</button>` : ''}
@@ -1755,6 +1757,7 @@ PAGES.contract = async function (id) {
         <div>Ngân sách được duyệt (trước VAT)<b>${c.budget_excl_vat === '' || c.budget_excl_vat == null ? '—' : money(c.budget_excl_vat)}</b></div>
         <div>Gói thầu / hạng mục<b>${esc(c.package_name || '—')}</b></div>
         <div>Hình thức HĐ<b>${esc(PRICE_FORM_LABEL[priceFormOfC(c)])}</b></div>
+        ${c.liquidation_date ? `<div>Thanh lý HĐ<b>${fdate(c.liquidation_date)}${c.liquidation_no ? ' · BB ' + esc(c.liquidation_no) : ''}</b>${c.liquidation_doc_url ? fileLink(c.liquidation_doc_url, 'Biên bản thanh lý') : ''}</div>` : ''}
         <div>Quản lý HĐ<b>${esc(c.contract_manager_email || '—')}</b></div>
         <div>Ngày ký<b>${fdate(c.sign_date)}</b></div>
         <div>Ngày hiệu lực<b>${fdate(c.effective_date)}</b></div>
@@ -1815,7 +1818,7 @@ PAGES.contract = async function (id) {
 /* ---------- Bảng nghiệp vụ dùng lại ---------- */
 function acceptanceTable(rows, inContract) {
   return table([
-    {h:'Mã nghiệm thu', f:a => `<span class="code">${esc(a.acceptance_code)}</span>`
+    {h:'Mã nghiệm thu', f:a => `<span class="code">${esc(a.acceptance_code)}</span>` + (a.acceptance_kind === 'SETTLEMENT' ? ' <span class="pill info">Quyết toán</span>' : '')
       + (a.order_id ? `<div class="sub">Đơn: ${esc(((S.curOrders || []).find(o => o.order_id === a.order_id) || {}).order_no || 'đặt hàng')}</div>` : '')
       + (a.variance_reason ? `<div class="sub" style="color:var(--warn)" title="${esc(a.variance_reason)}">⚠ Khác hợp đồng (tạm tính)</div>` : '')},
     ...(inContract ? [] : [{h:'Hợp đồng', f:a => contractCell(a.contract_id)}]),
@@ -3263,6 +3266,31 @@ function quickAddSupplier(form, add) {
       toast('Đã thêm đối tác ' + r.supplier_name + ' và chọn cho hợp đồng.');
     }});
 }
+// Thanh lý hợp đồng: biên bản thanh lý đã ký → HĐ "Đã thanh lý" (không phát sinh nghiệp vụ mới).
+async function liquidateUi(id) {
+  const c = L.contract(id) || S.curContract || {};
+  let info; try { info = await callApi('liquidationInfo', {contract_id: id}); } catch (e) { toast(e.message, true); return; }
+  openForm({title: 'Thanh lý hợp đồng – ' + (c.contract_code || ''), submit: 'Thanh lý hợp đồng',
+    intro: 'Nhập thông tin biên bản thanh lý đã được 2 bên ký và tải file. Sau khi thanh lý, hợp đồng chuyển <b>Đã thanh lý</b> – không lập thêm nghiệm thu, đề nghị thanh toán, phụ lục, giải tỏa bảo hành.'
+      + (info.warnings.length ? `<div class="imp-msg bad" style="margin-top:8px">${icon('alert')}<span><b>Hợp đồng còn:</b> ${esc(info.warnings.join('; '))}.</span></div>` : ''),
+    fields: [
+      {name:'liquidation_date', label:'Ngày thanh lý', type:'date', required:1, value: today(), max: today()},
+      {name:'liquidation_no', label:'Số biên bản thanh lý'},
+      {name:'liquidation_value', label:'Giá trị thanh lý / quyết toán (gồm VAT, ₫)', type:'money', min:0, hint:'Đã nghiệm thu: ' + money(info.accepted) + ' · đã thanh toán: ' + money(info.paid)},
+      {name:'liquidation_notes', label:'Nội dung / ghi chú', type:'textarea', full:1},
+      {name:'file', label:'Biên bản thanh lý đã ký (PDF, tối đa ' + MAX_PDF_MB + ' MB)', type:'file', full:1}
+    ],
+    onSubmit: async o => {
+      o.contract_id = id; if (!o.file) delete o.file;
+      let r;
+      try { r = await callApi('liquidateContract', o); }
+      catch (e) { const tag = '[XÁC NHẬN THANH LÝ] ';
+        if (!String(e.message).startsWith(tag)) throw e;
+        if (!confirm(e.message.slice(tag.length))) throw new Error('Chưa thanh lý.');
+        r = await callApi('liquidateContract', Object.assign(o, {confirm: true})); }
+      refresh('Đã thanh lý hợp đồng ' + (c.contract_code || '') + '.');
+    }});
+}
 function newAppendix(contractId) {
   const c = L.contract(contractId);
   const d = S.curContractDetail && S.curContractDetail.contract && S.curContractDetail.contract.contract_id === contractId ? S.curContractDetail : null;
@@ -3302,22 +3330,44 @@ function newAppendix(contractId) {
 }
 function newAcceptance(contractId) {
   const opts = contractOptions(c => ['ACTIVE','COMPLETED'].includes(c.status)); // chỉ HĐ đã duyệt
-  openForm({title: 'Tạo đợt nghiệm thu', submit: 'Lưu nghiệm thu', wide: 1, intro: 'Lũy kế nghiệm thu (kể cả các đợt đang nháp/chờ duyệt) không được vượt giá trị HĐ đã duyệt.',
+  const kindToggle = form => { const F = form.elements, stl = F.acceptance_kind.value === 'SETTLEMENT', liq = stl && F.liquidate.value === '1';
+    qsa('[data-group="stl"]', form).forEach(x => x.hidden = !stl); qsa('[data-group="liq"]', form).forEach(x => x.hidden = !liq);
+    if (stl && !F.warranty_months.value) { const c = L.contract(F.contract_id.value); if (c) F.warranty_months.value = N(c.warranty_months); }
+    if (stl && !F.completion_type.value) { const c = L.contract(F.contract_id.value); F.completion_type.value = c && c.contract_type === 'GOODS' ? 'HANDOVER' : 'SETTLEMENT'; } };
+  openForm({title: 'Tạo đợt nghiệm thu', submit: 'Lưu nghiệm thu', wide: 1, intro: 'Chọn <b>Quyết toán</b> cho đợt cuối: nhập luôn thông tin bảo hành (và thanh lý HĐ nếu có). Khi Kế toán trưởng duyệt đợt quyết toán, hợp đồng tự chuyển <b>Hoàn thành</b> (hoặc <b>Đã thanh lý</b>) và tạo nghĩa vụ bảo hành.',
     fields: [
+      {name:'acceptance_kind', label:'Loại đợt', type:'select', required:1, value:'ACCEPTANCE', options:[['ACCEPTANCE', 'Nghiệm thu'], ['SETTLEMENT', 'Quyết toán (đợt cuối)']]},
       {name:'contract_id', label:'Hợp đồng', type:'combo', required:1, full:1, options: opts, value: contractId, placeholder:'Gõ số HĐ, tên HĐ, đối tác hoặc MST…'},
       {name:'code_preview', label:'Mã nghiệm thu (tự động)', disabled:1, hint:'Số thứ tự-Số hợp đồng, cấp chính thức khi lưu', init: f => contractId && previewCode(f, 'acceptance_code', contractId)},
       {name:'acceptance_date', label:'Ngày nghiệm thu', type:'date', value:today(), required:1},
       {name:'period_from', label:'Kỳ từ ngày', type:'date'}, {name:'period_to', label:'Kỳ đến ngày', type:'date'},
       accDetailField({contract: f => f.elements.contract_id.value}),
       {name:'value_excl_vat', label:'Giá trị trước VAT (₫)', type:'money', required:1, min:0}, {name:'vat_amount', label:'Tiền VAT (₫)', type:'money', value:0, min:0},
-      {name:'document_url', label:'Link biên bản (Drive)', full:1}
+      {name:'document_url', label:'Link biên bản (Drive)', full:1},
+      {type:'section', label:'Thông tin bảo hành (quyết toán)', hint:'Bảo hành tính từ ngày nghiệm thu quyết toán; áp dụng khi Kế toán trưởng duyệt đợt này', group:'stl'},
+      {name:'completion_type', label:'Mốc bảo hành', type:'select', group:'stl', options:[['SETTLEMENT', 'Quyết toán công trình (xây dựng)'], ['HANDOVER', 'Bàn giao đưa vào sử dụng (thiết bị)']]},
+      {name:'warranty_months', label:'Thời gian bảo hành (tháng)', type:'number', min:0, group:'stl', hint:'Theo hợp đồng; 0 = không bảo hành'},
+      {name:'retention_amount', label:'Tiền giữ lại bảo hành (₫)', type:'money', min:0, group:'stl', hint:'Để trống = tổng đã giữ lại ở các đề nghị thanh toán'},
+      {name:'warranty_notes', label:'Ghi chú bảo hành', group:'stl'},
+      {name:'liquidate', label:'Thanh lý hợp đồng', type:'select', required:0, group:'stl', options:[['0', 'Không – chỉ quyết toán'], ['1', 'Có – thanh lý hợp đồng luôn']], value:'0'},
+      {type:'section', label:'Thanh lý hợp đồng', hint:'Hợp đồng chuyển Đã thanh lý khi Kế toán trưởng duyệt đợt quyết toán', group:'liq'},
+      {name:'liquidation_date', label:'Ngày thanh lý', type:'date', group:'liq', value: today(), max: today()},
+      {name:'liquidation_no', label:'Số biên bản thanh lý', group:'liq'},
+      {name:'liquidation_notes', label:'Nội dung thanh lý', type:'textarea', full:1, group:'liq'},
+      {name:'liquidation_file', label:'Biên bản thanh lý đã ký (PDF)', type:'file', full:1, group:'liq'}
     ],
     calc: o => { const c = L.contract(o.contract_id); if (!c) return '<span class="muted">Chọn hợp đồng để xem hạn mức còn lại.</span>';
       const remain = N(c.contract_value) - N(c.accepted_value), v = N(o.value_excl_vat);
       return lineCalc([['Giá trị HĐ điều chỉnh', money(c.contract_value)], ['Đã nghiệm thu (đã duyệt)', money(c.accepted_value)], ['Còn lại', money(remain)],
         ['Đợt này gồm VAT', money(v + N(o.vat_amount)), 'total']].concat(v > remain ? [['⚠ Vượt giá trị còn lại', money(v - remain), 'warn']] : [])); },
-    onChange: (e, form) => { if (e.target.name === 'contract_id') previewCode(form, 'acceptance_code', e.target.value); },
-    onSubmit: async o => { const a = await callApi('createAcceptance', o); await refresh('Đã lưu đợt nghiệm thu ' + a.acceptance_code + '.'); }
+    onChange: (e, form) => { if (e.target.name === 'contract_id') { previewCode(form, 'acceptance_code', e.target.value); form.elements.warranty_months.value = ''; form.elements.completion_type.value = ''; }
+      if (['acceptance_kind','liquidate','contract_id'].includes(e.target.name)) kindToggle(form); },
+    onSubmit: async o => {
+      if (o.acceptance_kind !== 'SETTLEMENT') ['acceptance_kind','completion_type','warranty_months','retention_amount','warranty_notes','liquidate','liquidation_date','liquidation_no','liquidation_notes','liquidation_file'].forEach(k => delete o[k]);
+      else { o.liquidate = o.liquidate === '1'; if (!o.liquidate) ['liquidation_date','liquidation_no','liquidation_notes','liquidation_file'].forEach(k => delete o[k]);
+        else if (!o.liquidation_date) throw new Error('Nhập ngày thanh lý.'); }
+      const a = await callApi('createAcceptance', o);
+      await refresh('Đã lưu đợt ' + (a.acceptance_kind === 'SETTLEMENT' ? 'nghiệm thu quyết toán ' : 'nghiệm thu ') + a.acceptance_code + '.' + (a.acceptance_kind === 'SETTLEMENT' ? ' Trình Kế toán trưởng duyệt để ghi nhận quyết toán / bảo hành' + (o.liquidate ? ' / thanh lý HĐ' : '') + '.' : '')); }
   });
 }
 // ---------- Hóa đơn kèm theo (bảng kê chi tiết của Giấy đề nghị thanh toán) ----------
@@ -4444,7 +4494,7 @@ PAGES.receivables = async function () {
   bindDebtTabs(dui);
 };
 // ---------- BC Công nợ – chi tiết theo từng hợp đồng ----------
-const CT_STATE = {ACTIVE: ['Đang thực hiện', 'ok'], COMPLETED: ['Hoàn thành', 'info'], CLOSED: ['Đã đóng', 'neu'], TERMINATED: ['Chấm dứt', 'bad']};
+const CT_STATE = {ACTIVE: ['Đang thực hiện', 'ok'], COMPLETED: ['Hoàn thành', 'info'], CLOSED: ['Đã thanh lý', 'neu'], TERMINATED: ['Chấm dứt', 'bad']};
 const DEBT_STATE = {OVERDUE: ['Quá hạn', 'bad'], DUE_SOON: ['Sắp đến hạn', 'warn'], OPEN: ['Đang theo dõi', 'vio'], SETTLED: ['Đã thanh toán đủ', 'ok'], NONE: ['Chưa phát sinh', 'neu']};
 async function debtContractsPage(dui) {
   const IN = dui.dir !== 'OUT', v = IN ? 'thu' : 'trả', vc = IN ? 'thu' : 'trả';
