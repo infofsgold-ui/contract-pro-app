@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-build="9ce4e6af5f" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="vi" data-build="bcbb28aecd" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Contract Pro</title>
 <meta name="theme-color" content="#efeee7">
@@ -876,7 +876,7 @@ input.f.ro{background:var(--surface-3);color:var(--text-2)}
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts"></div>
 <script>
-window.CMP_BUILD = "9ce4e6af5f";
+window.CMP_BUILD = "bcbb28aecd";
 window.CMP_API_URL = "https://script.google.com/macros/s/AKfycbzIXM_b0CbZELvNOamNOFe6tr680EO6qqebVB4QXlrVix1IrsRdfrxKp_sfOFSerFnB0g/exec";
 window.google = { script: { get run() {
   let ok = function () {}, fail = function () {};
@@ -4537,6 +4537,10 @@ async function showDebtContract(r, IN) {
     <div class="sub-title">Đề nghị ${IN ? 'thu' : 'thanh toán'}</div>` + table([
       {h:'Đề nghị', f:p => `<span class="code">${esc(p.request_code)}</span><div class="sub">${fdate(p.request_date)}</div>`},
       {h:'Hạn TT', f:p => { const dd = daysTo(p.due_date); return fdate(p.due_date) + (['APPROVED','PART_PAID'].includes(p.status) && dd != null && dd < 0 ? `<div><span class="pill bad">Quá ${-dd} ngày</span></div>` : ''); }},
+      // Giá trị nghiệm thu (gồm VAT) của các đợt gắn vào đề nghị; đề nghị tạm ứng / theo tiến độ không có nghiệm thu.
+      {h:'GT nghiệm thu', num:1, f:p => { const a = p.acceptances || []; const v = a.reduce((t, x) => t + N(x.amount), 0);
+        return v ? `<span title="${esc(a.map(x => x.acceptance_code + ': ' + money(x.amount)).join('\n'))}">${M(v)}</span>${a.length > 1 ? `<div class="sub">${a.length} đợt NT</div>` : ''}`
+          : `<span class="muted">${p.request_type === 'ADVANCE' ? 'Tạm ứng' : '—'}</span>`; }},
       {h:'Số đề nghị', num:1, f:p => M(p.approved_amount !== '' ? p.approved_amount : p.net_payable)},
       {h:'Đã ' + vc, num:1, f:p => M(paidBy[p.payment_request_id] || 0)},
       {h:'Còn lại', num:1, f:p => { const t = N(p.approved_amount !== '' ? p.approved_amount : p.net_payable); return ['APPROVED','PART_PAID'].includes(p.status) ? `<b>${M(Math.max(0, t - (paidBy[p.payment_request_id] || 0)))}</b>` : '—'; }},
