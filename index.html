@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-build="36d6af0014" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="vi" data-build="9ce4e6af5f" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Contract Pro</title>
 <meta name="theme-color" content="#efeee7">
@@ -817,6 +817,20 @@ input.f.ro{background:var(--surface-3);color:var(--text-2)}
 .file-link svg{flex:none}
 .row-acts{display:contents}
 .modal-layer .overlay{z-index:120}
+/* Thẻ hợp đồng trên điện thoại */
+.ct-cards{display:grid;gap:10px;padding:4px 12px 12px}
+.ct-card{display:grid;gap:7px;padding:14px 16px;border-radius:20px;background:var(--bg);border-left:4px solid var(--line-2);cursor:pointer;-webkit-tap-highlight-color:transparent;min-width:0}
+.ct-card.st-active{border-left-color:var(--ok)}.ct-card.st-completed{border-left-color:var(--info,#3b82f6)}.ct-card.st-draft,.ct-card.st-handover{border-left-color:var(--warn)}
+.ct-card.st-terminated{border-left-color:var(--bad)}.ct-card.st-closed{border-left-color:var(--muted)}
+.ct-top{display:flex;align-items:center;gap:8px;min-width:0}.ct-top .code{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.ct-top .ct-st{margin-left:auto;flex:none}.ct-top .ct-st .sub{display:none}
+.ct-name{font-size:13px;color:var(--text-2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ct-meta{display:grid;gap:3px;font-size:12.5px;color:var(--text-2)}
+.ct-meta>span{display:flex;align-items:center;gap:6px;min-width:0}.ct-meta svg{width:14px;height:14px;flex:none;color:var(--muted)}
+.ct-meta>span>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ct-val{display:flex;align-items:center;gap:8px}.ct-val b{font-size:17px}.ct-val .muted{margin-left:auto}
+.ct-bar{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-2)}.ct-bar .progress{flex:1}
+.ct-act{display:flex;justify-content:flex-end}
 /* BC Công nợ theo hợp đồng: tô màu dòng theo tình trạng */
 .debt-ct tbody tr.st-overdue{background:color-mix(in srgb,var(--bad) 9%,transparent)}
 .debt-ct tbody tr.st-due_soon{background:color-mix(in srgb,var(--warn) 9%,transparent)}
@@ -862,7 +876,7 @@ input.f.ro{background:var(--surface-3);color:var(--text-2)}
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts"></div>
 <script>
-window.CMP_BUILD = "36d6af0014";
+window.CMP_BUILD = "9ce4e6af5f";
 window.CMP_API_URL = "https://script.google.com/macros/s/AKfycbzIXM_b0CbZELvNOamNOFe6tr680EO6qqebVB4QXlrVix1IrsRdfrxKp_sfOFSerFnB0g/exec";
 window.google = { script: { get run() {
   let ok = function () {}, fail = function () {};
@@ -1604,6 +1618,20 @@ function renderMonthly(rows, mode) {
 }
 
 /* ---------- Danh sách hợp đồng ---------- */
+const PHONE_MQ = matchMedia('(max-width:760px)'), isPhone = () => PHONE_MQ.matches;
+// Thẻ hợp đồng cho điện thoại: số HĐ + trạng thái, tên (2 dòng), icon đối tác / dự án, giá trị, thanh nghiệm thu.
+function contractCard(c, i) {
+  const p = pct(c.accepted_value, c.contract_value), pf = priceFormOfC(c), IN = isIn(c.contract_direction);
+  return `<div class="ct-card st-${esc(String(c.status || '').toLowerCase())}" data-i="${i}" role="link" tabindex="0">
+    <div class="ct-top">${IN ? '<span class="dir-tag in">THU</span>' : ''}<b class="code">${esc(c.contract_code)}</b><span class="ct-st">${contractPill(c, false)}</span></div>
+    <div class="ct-name">${esc(c.contract_name)}</div>
+    <div class="ct-meta"><span title="${IN ? 'Bên giao thầu' : 'Nhà cung cấp'}">${icon('truck')}<span>${esc(L.supplier(c.supplier_id) || '—')}</span></span>
+      <span title="Dự án">${icon('building')}<span>${esc(L.project(c.project_id) || '—')}</span></span></div>
+    <div class="ct-val"><b>${moneyShort(c.contract_value)}</b>${pf !== 'FIXED' ? `<span class="pill neu">${esc(PRICE_FORM_LABEL[pf])}</span>` : ''}<span class="muted small">NT ${moneyShort(c.accepted_value)}</span></div>
+    <div class="ct-bar" title="Nghiệm thu ${nf0.format(p)}% giá trị HĐ"><div class="progress"><i style="width:${Math.min(100, p)}%"></i></div><span>${nf0.format(p)}%</span></div>
+    ${canSubmit('CONTRACT', c) ? `<div class="ct-act">${submitBtn('CONTRACT', c)}</div>` : ''}
+  </div>`;
+}
 PAGES.contracts = function () {
   const ui = S.ui.contracts || (S.ui.contracts = {q: '', status: '', company: ''});
   qs('#content').innerHTML = `
@@ -1625,6 +1653,16 @@ PAGES.contracts = function () {
       (!q || [c.contract_code, c.contract_name, c.package_name, L.supplier(c.supplier_id), supOfId(c.supplier_id).tax_code || ''].join(' ').toLowerCase().includes(q)));
     const rows = all.slice(0, ui.show); // chỉ vẽ một phần: bảng hàng nghìn dòng làm trình duyệt điện thoại bị treo
     qs('#ccount').textContent = all.length + ' kết quả';
+    // Điện thoại: thẻ gọn (icon + thanh nghiệm thu) thay cho bảng nhiều cột.
+    if (isPhone()) {
+      qs('#clist').innerHTML = (rows.length ? `<div class="ct-cards">${rows.map((c, i) => contractCard(c, i)).join('')}</div>`
+        : `<div class="empty">${icon('file')}${ui.q || ui.status || ui.company ? 'Không có hợp đồng phù hợp bộ lọc.' : 'Chưa có hợp đồng nào.'}</div>`) + pagerHtml(rows.length, all.length, 'cmore');
+      qsa('#clist .ct-card').forEach(el => { const c = rows[Number(el.dataset.i)];
+        el.onclick = e => { if (e.target.closest('button:not(.ct-card)')) return; go('contract', c.contract_id); };
+        el.addEventListener('touchstart', () => prefetch('contractDetail', {contract_id: c.contract_id}), {passive: true}); });
+      const more = qs('#cmore'); if (more) more.onclick = () => { ui.show += PAGE_SIZE; draw(); };
+      return;
+    }
     qs('#clist').innerHTML = table([
       {h:'Hợp đồng', f:c => `<span class="code">${esc(c.contract_code)}</span><div class="sub">${esc(c.contract_name)}</div>`},
       {h:'Dự án / Gói thầu', f:c => `${esc(L.project(c.project_id))}<div class="sub">${esc(c.package_name || '')}</div>`},
@@ -1644,6 +1682,8 @@ PAGES.contracts = function () {
     const more = qs('#cmore'); if (more) more.onclick = () => { ui.show += PAGE_SIZE; draw(); };
   };
   const reset = () => { ui.show = PAGE_SIZE; draw(); };
+  // Xoay máy / đổi cỡ cửa sổ qua ngưỡng điện thoại → vẽ lại đúng kiểu (thẻ / bảng).
+  PHONE_MQ.onchange = () => { if (S.page === 'contracts' && qs('#clist')) draw(); };
   qs('#cq').oninput = debounce(e => { ui.q = e.target.value; reset(); }, 200);
   qs('#cst').onchange = e => { ui.status = e.target.value; reset(); };
   qs('#cco').onchange = e => { ui.company = e.target.value; reset(); };
