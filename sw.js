@@ -1,6 +1,6 @@
-// Service worker – Contract Pro (bản dựng b558122155). Chỉ lưu GIAO DIỆN trên máy; KHÔNG lưu dữ liệu:
+// Service worker – Contract Pro (bản dựng 65e9b5a49a). Chỉ lưu GIAO DIỆN trên máy; KHÔNG lưu dữ liệu:
 // lời gọi API tới script.google.com không đi qua đây.
-const CACHE = 'cmp-b558122155';
+const CACHE = 'cmp-65e9b5a49a';
 const SHELL = ["./","index.html","quy-trinh-ho-so.html","manifest.webmanifest","icon-32.png","icon-64.png","icon-180.png","icon-192.png","icon-512.png"];
 // cache: 'reload' – bỏ qua bộ nhớ đệm HTTP của trình duyệt (GitHub Pages cho giữ 10 phút), luôn lấy đúng bản mới.
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, {cache: 'reload'}))))); });
