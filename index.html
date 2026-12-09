@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-build="d58a33dd42" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="vi" data-build="695a839119" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Contract Pro</title>
 <meta name="theme-color" content="#efeee7">
@@ -876,7 +876,7 @@ input.f.ro{background:var(--surface-3);color:var(--text-2)}
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts"></div>
 <script>
-window.CMP_BUILD = "d58a33dd42";
+window.CMP_BUILD = "695a839119";
 window.CMP_API_URL = "https://script.google.com/macros/s/AKfycbzIXM_b0CbZELvNOamNOFe6tr680EO6qqebVB4QXlrVix1IrsRdfrxKp_sfOFSerFnB0g/exec";
 window.google = { script: { get run() {
   let ok = function () {}, fail = function () {};
@@ -1905,6 +1905,11 @@ function completePaymentUi(p) {
     onSubmit: async o => { o.payment_request_id = p.id; await callApi('completePayment', o); refresh('Đã hoàn thành ' + v + ' ' + p.code + '.'); }
   });
 }
+// Đề nghị không theo hợp đồng: dự án · loại chi phí · đơn vị hưởng thay cho ô hợp đồng.
+function directCell(p) {
+  const t = (S.boot.lookups.contractTypes || []).find(x => x.type_code === p.cost_type);
+  return `<span class="dir-tag adv">KHÔNG HĐ</span> <b>${esc(L.project(p.project_id) || '')}</b><div class="sub">${esc((t ? t.type_name + ' · ' : '') + (p.beneficiary_name || ''))}</div><div class="sub">${esc(p.description || '')}</div>`;
+}
 function paymentTable(rows, tx, inContract, ctxDir) {
   const dOf = p => p.direction || ctxDir || dirOfC(p.contract_id);
   const paidBy = {}; (tx || []).forEach(t => paidBy[t.payment_request_id] = (paidBy[t.payment_request_id] || 0) + N(t.amount_paid));
@@ -1913,7 +1918,7 @@ function paymentTable(rows, tx, inContract, ctxDir) {
   return table([
     {h:'Mã đề nghị', f:p => `${inContract ? '' : dirTag(dOf(p)) + ' '}${p.request_type === 'ADVANCE' ? '<span class="dir-tag adv">TẠM ỨNG</span> ' : ''}<span class="code">${esc(p.request_code)}</span><div class="sub">${fdate(p.request_date)}</div>`
       + ((p.acceptances || []).length > 1 ? `<div class="sub" title="${esc(p.acceptances.map(a => a.acceptance_code + ': ' + money(a.amount)).join('\n'))}">Gộp ${p.acceptances.length} đợt: ${esc(p.acceptances.map(a => a.acceptance_code.split('-')[0]).join(', '))}</div>` : '')},
-    ...(inContract ? [] : [{h:'Hợp đồng', f:p => contractCell(p.contract_id)}]),
+    ...(inContract ? [] : [{h:'Hợp đồng', f:p => p.contract_id ? contractCell(p.contract_id) : directCell(p)}]),
     {h:'Đề nghị (gross)', num:1, f:p => M(p.gross_amount)},
     {h:'Khấu trừ', num:1, f:p => M(N(p.advance_recovery) + N(p.retention_amount) + N(p.other_deduction))},
     {h:'Thực nhận / trả (net)', num:1, f:p => M(p.approved_amount !== '' ? p.approved_amount : p.net_payable)},
@@ -3630,7 +3635,7 @@ async function newPaymentRequest(contractId, wantDir, scheduleId, edit) {
   const er = edit ? edit.request : null;
   openForm({title: edit ? 'Sửa ' + (isIn(wantDir) ? 'đề nghị thu ' : 'đề nghị ') + er.request_code : isIn(wantDir) ? 'Lập đề nghị thu (gửi CĐT / Tổng thầu)' : 'Lập đề nghị thanh toán',
     submit: edit ? 'Lưu & trình lại' : 'Lưu & trình duyệt',
-    intro: (edit && edit.last_return ? returnNoteHtml(edit.last_return) : '') + `<span id="payIntro">${INTRO[isIn(wantDir) ? 'IN' : 'OUT']}</span>`,
+    intro: (edit && edit.last_return ? returnNoteHtml(edit.last_return) : '') + (!edit && !isIn(wantDir) ? payModeSwitch(false) : '') + `<span id="payIntro">${INTRO[isIn(wantDir) ? 'IN' : 'OUT']}</span>`,
     fields: [
       {name:'contract_id', label:'Hợp đồng', type:'combo', placeholder:'Gõ số HĐ, tên HĐ, đối tác hoặc MST…', required:1, full:1, options: contractOptions(c => (['ACTIVE','COMPLETED'].includes(c.status) || (c.status === 'CLOSED' && !!c.liquidation_date)) && (!wantDir || (c.contract_direction || 'OUT') === wantDir)), value: contractId,
         disabled: edit ? 1 : 0,
@@ -3725,7 +3730,11 @@ function prefillPaymentForm(form, edit) {
   ['gross_amount','advance_recovery','retention_amount','other_deduction'].forEach(k => { if (F[k]) { setMoney(F[k], r[k]); F[k].dataset.manual = '1'; } });
   if (F.advance_recovery_rate) F.advance_recovery_rate.value = r.advance_recovery_rate !== '' && r.advance_recovery_rate != null ? r.advance_recovery_rate
     : N(r.gross_amount) > 0 ? Math.round(N(r.advance_recovery) / N(r.gross_amount) * 10000) / 100 : 0;
-  (edit.invoices || []).forEach(v => {
+  prefillInvoices(form, edit.invoices || []);
+}
+// Điền lại các hóa đơn đã kê (form sửa đề nghị): giữ file cũ nếu không chọn file mới.
+function prefillInvoices(form, invoices) {
+  (invoices || []).forEach(v => {
     const add = qs('#invAdd', form); if (!add) return; add.click();
     const row = qs('#invList', form).lastElementChild; row.dataset.invoiceId = v.invoice_id;
     const set = (k, val) => { const el = qs(`[data-k="${k}"]`, row); if (el) el.value = val; };
@@ -3740,8 +3749,62 @@ async function editPaymentRequest(id) {
   const e = await callApi('paymentRequestForEdit', {payment_request_id: id});
   if (!e.can_edit) return toast('Chỉ người lập được sửa đề nghị đang Nháp / bị trả lại.', true);
   const r = e.request;
+  if (!r.contract_id && r.company_id) return newDirectPaymentRequest(e);
   if (r.request_type === 'ADVANCE') return newAdvanceRequest(r.contract_id, e);
   newPaymentRequest(r.contract_id, dirOfC(r.contract_id), '', e);
+}
+// Nút chuyển ở đầu form Lập đề nghị thanh toán: Có hợp đồng / Không có hợp đồng.
+const payModeSwitch = direct => `<span class="seg" id="pmMode" style="display:inline-flex;margin:0 0 10px">
+  <button type="button" data-m="contract" class="${direct ? '' : 'on'}">Có hợp đồng</button><button type="button" data-m="direct" class="${direct ? 'on' : ''}">Không có hợp đồng</button></span><br>`;
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#pmMode button'); if (!b || b.classList.contains('on')) return;
+  e.preventDefault(); closeModal(); if (b.dataset.m === 'direct') newDirectPaymentRequest(); else newPaymentRequest('', 'OUT'); });
+// Đề nghị thanh toán KHÔNG theo hợp đồng: không HĐ, không nghiệm thu; chọn pháp nhân chi, dự án, loại chi phí, dòng tiền; đơn vị hưởng gõ tự do.
+function newDirectPaymentRequest(edit) {
+  const lk = S.boot.lookups, r = edit ? edit.request : null;
+  const cos = (lk.companies || []).filter(c => c.status === 'ACTIVE' || (r && c.company_id === r.company_id)).map(c => [c.company_id, c.company_name]);
+  const pjOf = cid => (lk.projects || []).filter(p => (!cid || p.company_id === cid) && (p.status !== 'CLOSED' || (r && p.project_id === r.project_id))).map(p => [p.project_id, p.project_code + ' – ' + p.project_name]);
+  const co0 = r ? r.company_id : cos.length === 1 ? cos[0][0] : '';
+  openForm({title: edit ? 'Sửa đề nghị ' + r.request_code + ' (không theo HĐ)' : 'Lập đề nghị thanh toán', submit: edit ? 'Lưu & trình lại' : 'Lưu & trình duyệt', wide: 1,
+    intro: (edit && edit.last_return ? returnNoteHtml(edit.last_return) : '') + (edit ? '' : payModeSwitch(true))
+      + 'Chi <b>không theo hợp đồng</b> (không lập HĐ, không nghiệm thu). Lưu xong trình <b>Kế toán trưởng duyệt</b> → giao việc chi → Kế toán chi và ghi nhận như đề nghị thường. Số tiền vào Báo cáo dòng tiền theo <b>Dòng tiền</b> đã chọn.',
+    fields: [
+      {name:'company_id', label:'Pháp nhân chi', type:'select', required:1, options: cos, value: co0},
+      {name:'project_id', label:'Dự án', type:'select', required:1, options: pjOf(co0), value: r ? r.project_id : ''},
+      {name:'cost_type', label:'Loại chi phí', type:'select', required:1, options: (lk.contractTypes || []).filter(t => t.status === 'ACTIVE' || (r && t.type_code === r.cost_type)).map(t => [t.type_code, t.type_name]), value: r ? r.cost_type : ''},
+      {name:'cost_category', label:'Dòng tiền (hạng mục báo cáo dòng tiền)', type:'select', required:1,
+        options: (lk.costCategories || []).filter(c => c.status === 'ACTIVE' || (r && c.category_code === r.cost_category)).map(c => [c.category_code, (c.report_section || 'B') + ' · ' + c.category_name]), value: r ? r.cost_category : '',
+        hint:'B – Chi phí đầu tư xây dựng · C – Marketing · D – Bán hàng'},
+      {name:'request_date', label:'Ngày đề nghị', type:'date', value: r ? String(r.request_date).slice(0, 10) : today()},
+      {name:'due_date', label:'Hạn thanh toán', type:'date', value: r ? String(r.due_date || '').slice(0, 10) : ''},
+      {name:'description', label:'Nội dung chi', type:'textarea', required:1, full:1, value: r ? r.description : '', hint:'VD: Thuê biển quảng cáo dự án tháng 12/2026'},
+      {type:'section', label:'Số tiền'},
+      {name:'gross_amount', label:'Giá trị đề nghị gồm VAT (₫)', type:'money', required:1, min:0, value: r ? r.gross_amount : ''},
+      {name:'other_deduction', label:'Khấu trừ (₫)', type:'money', min:0, value: r ? r.other_deduction : 0},
+      {type:'section', label:'Hóa đơn kèm theo (nếu có)'},
+      invoiceRepeater(),
+      {type:'section', label:'Đơn vị / người nhận tiền'},
+      {name:'payment_method', label:'Hình thức thanh toán', type:'select', required:1, value: r ? r.payment_method : 'CK', options:[['CK','Chuyển khoản (CK)'],['TM','Tiền mặt (TM)']]},
+      {name:'beneficiary_name', label:'Đơn vị / người nhận tiền', required:1, value: r ? r.beneficiary_name : ''},
+      {name:'beneficiary_account', label:'Số tài khoản', value: r ? r.beneficiary_account : ''},
+      {name:'beneficiary_bank', label:'Ngân hàng', value: r ? r.beneficiary_bank : ''},
+      {name:'beneficiary_branch', label:'Chi nhánh', value: r ? r.beneficiary_branch : ''},
+      {name:'document_url', label:'Link hồ sơ (Drive)', full:1, value: r ? r.document_url : ''}
+    ],
+    calc: o => lineCalc([['Giá trị đề nghị', money(o.gross_amount)], ['− Khấu trừ', money(o.other_deduction)], ['Thực trả theo đề nghị', money(N(o.gross_amount) - N(o.other_deduction)), 'total']]
+      .concat(invoiceTotal() ? [['Tổng hóa đơn kèm theo', money(invoiceTotal()), Math.abs(invoiceTotal() - N(o.gross_amount)) >= 1 ? 'warn' : '']] : [])),
+    onChange: (e, form) => {
+      if (e.target.name === 'company_id') { const sel = form.elements.project_id;
+        sel.innerHTML = '<option value="">— Chọn —</option>' + pjOf(e.target.value).map(p => `<option value="${esc(p[0])}">${esc(p[1])}</option>`).join(''); }
+      if (e.target.name === 'gross_amount') form.elements.gross_amount.dataset.manual = '1';
+    },
+    onSubmit: async o => {
+      o.no_contract = true; o.submit = true;
+      if (o.payment_method === 'CK' && (!String(o.beneficiary_account || '').trim() || !String(o.beneficiary_bank || '').trim())) throw new Error('Chuyển khoản: cần Số tài khoản và Ngân hàng của đơn vị hưởng.');
+      if (edit) o.payment_request_id = r.payment_request_id;
+      const x = await callApi(edit ? 'updatePaymentRequest' : 'createPaymentRequest', o);
+      refresh((edit ? 'Đã sửa và trình lại ' : 'Đã lập ') + 'đề nghị ' + x.request_code + ' (không theo hợp đồng) và trình Kế toán trưởng duyệt.');
+    }});
+  if (edit) { qs('#mf').elements.gross_amount.dataset.manual = '1'; prefillInvoices(qs('#mf'), edit.invoices || []); }
 }
 // Ẩn/hiện các ô thông tin chi theo lựa chọn "Tình trạng chi".
 function togglePayNow(form) {
@@ -4882,7 +4945,8 @@ function paymentDocHtml(d) {
   <table class="pr-kv">
     ${row('Người đề nghị:', `<b>${esc(d.maker.full_name)}</b>${d.maker.job_title ? ' &nbsp;–&nbsp; ' + esc(d.maker.job_title) : ''}`)}
     ${row(isAdvReq ? 'Nội dung tạm ứng:' : 'Nội dung thanh toán:', esc(desc))}
-    ${row('Hợp đồng số:', `${esc(ct.contract_code || '')}${ct.sign_date ? ' ngày ' + fdate(ct.sign_date) : ''}${ct.contract_name ? ' – ' + esc(ct.contract_name) : ''}`)}
+    ${d.direct ? row('Dự án:', esc(d.direct.project_code + ' – ' + d.direct.project_name)) + row('Loại chi phí:', esc(d.direct.cost_type_name)) + row('Dòng tiền:', esc((d.direct.report_section ? d.direct.report_section + ' · ' : '') + d.direct.cost_category_name)) + row('Đơn vị nhận tiền:', esc(r.beneficiary_name || ''))
+      : row('Hợp đồng số:', `${esc(ct.contract_code || '')}${ct.sign_date ? ' ngày ' + fdate(ct.sign_date) : ''}${ct.contract_name ? ' – ' + esc(ct.contract_name) : ''}`)}
     ${multi ? row('Các đợt nghiệm thu:', accs.map(a => `${esc(a.acceptance_code)}${a.period_from ? ' (kỳ ' + fdate(a.period_from) + ' – ' + fdate(a.period_to) + ')' : ''}: ${esc(money(a.amount))}`).join('<br>'))
       : d.acceptance ? row('Đợt nghiệm thu:', `${esc(d.acceptance.acceptance_code)}${d.acceptance.period_from ? ' (kỳ ' + fdate(d.acceptance.period_from) + ' – ' + fdate(d.acceptance.period_to) + ')' : ''}`) : ''}
     ${deduct.length ? row('Giá trị đề nghị (gồm VAT):', V(r.gross_amount) + ' đồng') + deduct.map(x => row('&nbsp;&nbsp;− ' + x[0] + ':', V(x[1]) + ' đồng')).join('') : ''}
