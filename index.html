@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-build="695a839119" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="vi" data-build="b558122155" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Contract Pro</title>
 <meta name="theme-color" content="#efeee7">
@@ -876,7 +876,7 @@ input.f.ro{background:var(--surface-3);color:var(--text-2)}
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts"></div>
 <script>
-window.CMP_BUILD = "695a839119";
+window.CMP_BUILD = "b558122155";
 window.CMP_API_URL = "https://script.google.com/macros/s/AKfycbzIXM_b0CbZELvNOamNOFe6tr680EO6qqebVB4QXlrVix1IrsRdfrxKp_sfOFSerFnB0g/exec";
 window.google = { script: { get run() {
   let ok = function () {}, fail = function () {};
@@ -1064,7 +1064,7 @@ const icon = (k, cls) => `<svg ${cls ? `class="${cls}"` : ''} viewBox="0 0 24 24
 /* ---------- Trạng thái ---------- */
 const ST = {
   DRAFT:['Nháp','neu'], PENDING:['Chờ duyệt','warn'], WAITING:['Chưa đến lượt','neu'], APPROVED:['Đã duyệt','ok'],
-  REJECTED:['Từ chối','bad'], RETURNED:['Trả lại','warn'], SKIPPED:['Bỏ qua','neu'],
+  REJECTED:['Từ chối','bad'], RETURNED:['Trả lại','warn'], SKIPPED:['Bỏ qua','neu'], REVERTED:['Hoàn phiếu','warn'],
   HANDOVER:['Bàn giao','vio'], ACTIVE:['Đang thực hiện','ok'], COMPLETED:['Hoàn thành','info'], TERMINATED:['Chấm dứt','bad'], CLOSED:['Đã thanh lý','neu'],
   VOID:['Hủy','neu'], PAID:['Đã chi','info'], PART_PAID:['Chi một phần','vio'], CANCELLED:['Đã hủy','neu'],
   EXPIRING:['Sắp hết hạn','warn'], EXPIRED:['Hết hạn','bad'], RELEASED:['Đã giải tỏa','info'], CLAIM:['Đang khiếu nại','bad'],
@@ -1428,13 +1428,15 @@ function refresh(msg) {
   const fromBoot = p => ['dashboard','approvals','contracts'].includes(p || 'dashboard');
   const early = S.boot && page && !fromBoot(page);
   if (early) go(page, param);
+  const wfBefore = JSON.stringify((S.boot && S.boot.workflow) || {});
   const job = Promise.all([callApi('bootCore'), callApi('bootData')]).then(([core, data]) => {
     if (my !== REFRESH_SEQ || !S.boot) return;
     applyCore(core); applyData(data); S.cache = {};
     renderChrome(); applyLogo();
-    // Vẽ lại trang đang xem nếu chưa vẽ ở trên (hoặc người dùng đã chuyển sang trang vẽ từ số liệu nền).
-    const cur = S.page || page;
-    if (!(early && cur === page && S.param === param) || fromBoot(cur)) go(cur, S.page ? S.param : param);
+    // Vẽ lại trang đang xem nếu chưa vẽ ở trên, người dùng đã chuyển sang trang vẽ từ số liệu nền, hoặc trạng thái duyệt
+    // (đang chờ ai, bị trả lại / hoàn phiếu – nằm trong số liệu nền) đã đổi so với lúc vẽ sớm.
+    const cur = S.page || page, wfChanged = JSON.stringify(S.boot.workflow || {}) !== wfBefore;
+    if (!(early && cur === page && S.param === param) || fromBoot(cur) || wfChanged) go(cur, S.page ? S.param : param);
   }).catch(e => { if (my === REFRESH_SEQ && e.code !== 'AUTH') toast('Chưa tải lại được số liệu: ' + e.message, true); })
     .finally(() => { if (my === REFRESH_SEQ) setSyncing(false); });
   // Trả về ngay: các nơi đang "await refresh()" (đóng hộp thoại…) không phải chờ tải lại.
@@ -1473,6 +1475,41 @@ function submitBtn(type, rec) {
   if (!canSubmit(type, rec)) return '';
   const w = S.boot.workflow[type];
   return `<button class="btn sm ghost" onclick="submitApproval('${type}','${esc(rec[w.id])}')">${icon('send')} Trình duyệt</button>`;
+}
+// Nút xử lý luồng duyệt dùng chung:
+//   Thu hồi để sửa – hồ sơ đang chờ duyệt (KTT chưa duyệt): người lập / Quản trị rút về Nháp.
+//   Hoàn phiếu     – nghiệm thu / phụ lục ĐÃ DUYỆT: Kế toán trưởng / Quản trị hoàn về Nháp cho người lập sửa (bắt buộc lý do).
+function wfActions(type, id, status, creator, label) {
+  const active = !!((S.boot.workflow || {}).ACTIVE || {})[type + '|' + id];
+  let h = '';
+  if (active && (sameMail(creator) || role() === 'ADMIN'))
+    h += `<button class="btn sm ghost" onclick="recallUi('${type}','${esc(id)}','${esc(label)}')" title="Kế toán trưởng chưa duyệt: rút về Nháp để sửa rồi trình lại">${icon('back')} Thu hồi để sửa</button>`;
+  if (['ACCEPTANCE','CONTRACT_APPENDIX'].includes(type) && status === 'APPROVED' && ['CHIEF_ACCOUNTANT','ADMIN'].includes(role()))
+    h += `<button class="btn sm ghost" onclick="revertUi('${type}','${esc(id)}','${esc(label)}')" title="Hoàn về Nháp để người lập sửa${type === 'ACCEPTANCE' ? ' (đợt đã thanh toán: chỉ Quản trị)' : ''}">${icon('back')} Hoàn phiếu</button>`;
+  return h;
+}
+function recallUi(type, id, label) {
+  confirmBox('Thu hồi ' + label + ' để sửa', '<p style="margin:0">Hồ sơ đang chờ Kế toán trưởng duyệt sẽ được rút về <b>Nháp</b>. Sửa xong bấm <b>Trình duyệt</b> lại.</p>', 'Thu hồi',
+    async () => { await callApi('recallApproval', {entity_type: type, entity_id: id}); refresh('Đã thu hồi ' + label + ' về Nháp – sửa rồi trình lại.'); });
+}
+function revertUi(type, id, label) {
+  openForm({title: 'Hoàn phiếu ' + label, submit: 'Hoàn phiếu',
+    intro: 'Hồ sơ đã duyệt sẽ về <b>Nháp</b> để người lập sửa và trình lại; người lập nhận thông báo kèm lý do. '
+      + (type === 'ACCEPTANCE' ? 'Đợt đang có đề nghị thanh toán: trả lại / hủy đề nghị trước. Đợt <b>đã thanh toán</b>: chỉ Quản trị được hoàn phiếu.' : 'Giá trị phụ lục không còn tính vào giá trị hợp đồng cho tới khi được duyệt lại.'),
+    fields: [{name:'reason', label:'Lý do hoàn phiếu', type:'textarea', required:1, full:1}],
+    onSubmit: async o => { await callApi('revertApproval', {entity_type: type, entity_id: id, reason: o.reason}); refresh('Đã hoàn phiếu ' + label + ' về Nháp.'); }});
+}
+// Sửa phụ lục đang Nháp (chưa trình / đã thu hồi / bị trả lại / bị hoàn phiếu).
+function editAppendix(a) {
+  openForm({title: 'Sửa phụ lục ' + a.appendix_code, submit: 'Lưu phụ lục',
+    intro: a.boq_summary ? 'Phụ lục kèm điều chỉnh hạng mục: ' + esc(a.boq_summary) + '. Muốn đổi bảng hạng mục, lập phụ lục mới.' : '',
+    fields: [
+      {name:'appendix_code', label:'Số phụ lục', required:1, value: a.appendix_code}, {name:'appendix_date', label:'Ngày ký', type:'date', value: String(a.appendix_date || '').slice(0, 10)},
+      {name:'value_change_excl_vat', label:'Giá trị thay đổi trước VAT (₫)', type:'money', required:1, value: a.value_change_excl_vat},
+      {name:'vat_change', label:'VAT thay đổi (₫)', type:'money', value: a.vat_change},
+      {name:'reason', label:'Lý do điều chỉnh', type:'textarea', full:1, required:1, value: a.reason}, {name:'document_url', label:'Link văn bản (Drive)', full:1, value: a.document_url}
+    ],
+    onSubmit: async o => { o.appendix_id = a.appendix_id; await callApi('updateAppendix', o); S.ui.contract = {tab: 'appendix', id: a.contract_id}; refresh('Đã sửa phụ lục ' + o.appendix_code + '. Bấm Trình duyệt để gửi lại.'); }});
 }
 function submitApproval(type, id) {
   const steps = (S.boot.workflow[type] || {}).steps || [];
@@ -1729,7 +1766,7 @@ PAGES.contract = async function (id) {
           <h1>${esc(c.contract_code)} · ${esc(c.contract_name)}</h1>
           <div class="meta"><span>${contractPill(c, false)}</span><span>NCC: <b>${esc(c.supplier_name)}</b></span><span>Dự án: <b>${esc(c.project_name)}</b></span><span>Pháp nhân: <b>${esc(c.company_name)}</b></span></div></div>
         <div class="actions" style="align-items:flex-start">
-          ${submitBtn('CONTRACT', c)}${pendingC && ((S.boot.workflow.WAIT || {})['CONTRACT|' + id] || []).length ? `<span class="muted small" style="align-self:center">Chờ: ${esc(S.boot.workflow.WAIT['CONTRACT|' + id].join(', '))}</span>` : ''}
+          ${submitBtn('CONTRACT', c)}${wfActions('CONTRACT', id, c.status, c.created_by, 'hợp đồng ' + c.contract_code)}${pendingC && ((S.boot.workflow.WAIT || {})['CONTRACT|' + id] || []).length ? `<span class="muted small" style="align-self:center">Chờ: ${esc(S.boot.workflow.WAIT['CONTRACT|' + id].join(', '))}</span>` : ''}
           ${canRole('CONTRACT') && !pendingC && (isOpen || S.boot.user.role === 'ADMIN') ? `<button class="btn ghost" onclick="editContract()">${icon('edit')} Sửa hợp đồng</button>` : ''}
           ${isOpen && canRole('CONTRACT') ? `<button class="btn ghost" onclick="newAppendix('${esc(id)}')">${icon('plus')} Phụ lục</button>` : ''}
           ${['ACTIVE','COMPLETED'].includes(c.status) && canRole('CONTRACT') ? `<button class="btn ghost" onclick="liquidateUi('${esc(id)}')">${icon('flag')} Thanh lý HĐ</button>` : ''}
@@ -1783,7 +1820,11 @@ PAGES.contract = async function (id) {
       {h:'Trạng thái', f:a => pill(a.approval_status)},
       {h:'Bản đã ký', f:a => (a.signed_file_url ? fileLink(a.signed_file_url, 'Bản ký') + `<div class="sub">${fdate(a.signed_uploaded_at)}</div>` : '<span class="muted">Chưa tải</span>')
         + (a.document_url ? `<div class="sub"><a href="${esc(a.document_url)}" target="_blank" rel="noopener">Link văn bản</a></div>` : '')},
-      {h:'', f:a => submitBtn('CONTRACT_APPENDIX', a) + (canRole('CONTRACT') && !['REJECTED','CANCELLED'].includes(a.approval_status)
+      {h:'', f:a => submitBtn('CONTRACT_APPENDIX', a)
+        + (a.approval_status === 'DRAFT' && !((S.boot.workflow || {}).ACTIVE || {})['CONTRACT_APPENDIX|' + a.appendix_id] && (sameMail(a.created_by) || role() === 'ADMIN')
+          ? `<button class="btn sm ghost" onclick='editAppendix(${JSON.stringify(a).replace(/'/g, '&#39;')})'>${icon('edit')} Sửa</button>` : '')
+        + wfActions('CONTRACT_APPENDIX', a.appendix_id, a.approval_status, a.created_by, 'phụ lục ' + a.appendix_code)
+        + (canRole('CONTRACT') && !['REJECTED','CANCELLED'].includes(a.approval_status)
         ? `<button class="btn sm ghost" onclick="uploadSigned('CONTRACT_APPENDIX','${esc(a.appendix_id)}','phụ lục ${esc(a.appendix_code)}',${a.signed_file_url ? 1 : 0})">${icon('upload')} ${a.signed_file_url ? 'Thay bản ký' : 'Tải bản đã ký'}</button>` : '')}
     ], d.appendices, {empty: 'Chưa có phụ lục. Giá trị HĐ chỉ thay đổi khi phụ lục được duyệt.'}),
     acceptance: () => acceptanceTable(d.acceptances, true),
@@ -1826,7 +1867,9 @@ function acceptanceTable(rows, inContract) {
     ...(inContract ? [] : [{h:'Hợp đồng', f:a => contractCell(a.contract_id)}]),
     {h:'Kỳ', f:a => `${fdate(a.period_from)} → ${fdate(a.period_to)}`}, {h:'Ngày NT', f:a => fdate(a.acceptance_date)},
     {h:'Trước VAT', num:1, f:a => M(a.value_excl_vat)}, {h:'Gồm VAT', num:1, f:a => M(a.value_incl_vat)},
-    {h:'Trạng thái', f:a => pill(a.status) + (a.approved_by ? `<div class="sub">${esc(a.approved_by)}</div>` : '')},
+    {h:'Trạng thái', f:a => { const l = a.status === 'DRAFT' && ((S.boot.workflow || {}).LAST || {})['ACCEPTANCE|' + a.acceptance_id];
+      return (l ? `<span class="pill ${l.d === 'REJECTED' ? 'bad' : 'warn'}" title="${esc(l.by + (l.c ? ': ' + l.c : ''))}">${l.d === 'REVERTED' ? 'Bị hoàn phiếu' : l.d === 'REJECTED' ? 'Bị từ chối' : 'Bị trả lại'}</span><div class="sub">${esc(l.by)}${l.c ? ' – ' + esc(l.c) : ''}</div>` : pill(a.status))
+        + (a.approved_by ? `<div class="sub">${esc(a.approved_by)}</div>` : ''); }},
     {h:'Biên bản đã ký', f:a => a.signed_file_url ? fileLink(a.signed_file_url, 'Bản ký') + `<div class="sub">${fdate(a.signed_uploaded_at)}</div>` : '<span class="muted">Chưa tải</span>'},
     {h:'', f:a => { S.accRows = S.accRows || {}; S.accRows[a.acceptance_id] = a;
       const pending = a.status === 'PENDING' || !!(S.boot.workflow.ACTIVE || {})['ACCEPTANCE|' + a.acceptance_id];
@@ -1834,7 +1877,8 @@ function acceptanceTable(rows, inContract) {
       const canSign = canRole('CONTRACT') && !['REJECTED','CANCELLED','VOID'].includes(a.status);
       return submitBtn('ACCEPTANCE', a) + (N(a.detail_count) ? `<button class="btn sm ghost" onclick="showAcceptanceDetail('${esc(a.acceptance_id)}')">${icon('sheet')} Chi tiết KL</button>` : '') + (canEdit && a.status === 'APPROVED' ?
         `<button class="btn sm ghost" onclick="editAcceptance('${esc(a.acceptance_id)}')" title="Đợt đã duyệt: sửa được khi ghi lý do; Kế toán trưởng được thông báo">${icon('edit')} Sửa (có lý do)</button>` : '') + (canEdit && a.status !== 'APPROVED' ? `<button class="btn sm ghost" onclick="editAcceptance('${esc(a.acceptance_id)}')">${icon('edit')} Sửa</button>` : '')
-        + (canSign ? `<button class="btn sm ghost" onclick="uploadSigned('ACCEPTANCE','${esc(a.acceptance_id)}','biên bản nghiệm thu ${esc(a.acceptance_code)}',${a.signed_file_url ? 1 : 0})">${icon('upload')} ${a.signed_file_url ? 'Thay bản ký' : 'Tải bản ký'}</button>` : ''); }}
+        + (canSign ? `<button class="btn sm ghost" onclick="uploadSigned('ACCEPTANCE','${esc(a.acceptance_id)}','biên bản nghiệm thu ${esc(a.acceptance_code)}',${a.signed_file_url ? 1 : 0})">${icon('upload')} ${a.signed_file_url ? 'Thay bản ký' : 'Tải bản ký'}</button>` : '')
+        + wfActions('ACCEPTANCE', a.acceptance_id, a.status, a.created_by, 'nghiệm thu ' + a.acceptance_code); }}
   ], rows, {empty: 'Chưa có đợt nghiệm thu.'});
 }
 // Trạng thái hồ sơ thanh toán (không còn phê duyệt trong hệ thống): APPROVED = Chờ chi.
@@ -1850,7 +1894,7 @@ function contractPill(c, withSub) {
   if ((wf.ACTIVE || {})[k]) { const w = (wf.WAIT || {})[k] || [];
     return `<span class="pill warn">Chờ duyệt</span>${withSub && w.length ? `<div class="sub">Chờ: ${esc(w.join(', '))}</div>` : ''}`; }
   const l = (wf.LAST || {})[k];
-  if (l && ['DRAFT','HANDOVER'].includes(c.status)) return `<span class="pill ${l.d === 'REJECTED' ? 'bad' : 'warn'}" title="${esc(l.by + (l.c ? ': ' + l.c : ''))}">${l.d === 'REJECTED' ? 'Bị từ chối' : 'Bị trả lại'}</span>${withSub ? `<div class="sub">${esc(l.by)}${l.c ? ' – ' + esc(l.c) : ''}</div>` : ''}`;
+  if (l && ['DRAFT','HANDOVER'].includes(c.status)) return `<span class="pill ${l.d === 'REJECTED' ? 'bad' : 'warn'}" title="${esc(l.by + (l.c ? ': ' + l.c : ''))}">${l.d === 'REJECTED' ? 'Bị từ chối' : l.d === 'REVERTED' ? 'Bị hoàn phiếu' : 'Bị trả lại'}</span>${withSub ? `<div class="sub">${esc(l.by)}${l.c ? ' – ' + esc(l.c) : ''}</div>` : ''}`;
   return pill(c.status);
 }
 const payPill = (st, dir) => { const T = isIn(dir) ? PAY_ST_IN : PAY_ST; return T[st] ? `<span class="pill ${T[st][1]}">${T[st][0]}</span>` : pill(st); };
@@ -1929,8 +1973,8 @@ function paymentTable(rows, tx, inContract, ctxDir) {
       return fdate(p.due_date) + (['APPROVED','PART_PAID'].includes(p.status) && dd != null && dd < 0 ? `<div><span class="pill bad">Quá ${-dd} ngày</span></div>` : '')
         + (li ? `<div class="sub" title="Tạm tính: số còn phải trả × lãi suất × ${li.days} ngày (đã trừ ${li.grace} ngày ân hạn)">${li.amount ? 'Lãi tạm tính ' + moneyShort(li.amount) : 'Trong thời gian ân hạn'}</div>` : ''); }},
     {h:'Trạng thái', f:p => { const l = p.status === 'DRAFT' && ((S.boot.workflow || {}).LAST || {})['PAYMENT_REQUEST|' + p.payment_request_id];
-      return l ? `<span class="pill ${l.d === 'REJECTED' ? 'bad' : 'warn'}" title="${esc(l.by + (l.c ? ': ' + l.c : ''))}">${l.d === 'REJECTED' ? 'Bị từ chối' : 'Bị trả lại'}</span><div class="sub">${esc(l.by)}${l.c ? ' – ' + esc(l.c) : ''}</div>` : payPill(p.status, dOf(p)) + (p.approved_at && ['APPROVED','PART_PAID'].includes(p.status) ? `<div class="sub" title="Ngày Kế toán trưởng duyệt">KTT duyệt ${fdate(p.approved_at)}</div>` : '') + assignSub(p, dOf(p)); }},
-    {h:'', f:p => `<span class="row-acts" data-prefetch-pr="${esc(p.payment_request_id)}">` + (p.status === 'DRAFT' && !((S.boot.workflow || {}).ACTIVE || {})['PAYMENT_REQUEST|' + p.payment_request_id] && (sameMail(p.requester_email) || S.boot.user.role === 'ADMIN') ? `<button class="btn sm ${((S.boot.workflow || {}).LAST || {})['PAYMENT_REQUEST|' + p.payment_request_id] ? '' : 'ghost'}" onclick="editPaymentRequest('${esc(p.payment_request_id)}')">${icon('edit')} Sửa</button>` : '') + submitBtn('PAYMENT_REQUEST', p) + `<button class="btn sm ghost" onclick="go('paymentPrint','${esc(p.payment_request_id)}')">${icon('file')} In ĐNTT</button>` + `<button class="btn sm ghost" title="Mở báo cáo dòng tiền tổng kèm đề nghị này để in" onclick="printWithCashflow('${esc(p.payment_request_id)}','${esc(p.contract_id)}')">${icon('chart')} In kèm dòng tiền</button>` + (paidOf(p) > 0 ? `<button class="btn sm ghost" title="Xem các đợt đã ${isIn(dOf(p)) ? 'thu' : 'chi'}" onclick="paymentHistory('${esc(p.payment_request_id)}')">${icon('clock')} Các đợt</button>` : '') + payActions(p, dOf(p), paidOf(p)) + '</span>'}
+      return l ? `<span class="pill ${l.d === 'REJECTED' ? 'bad' : 'warn'}" title="${esc(l.by + (l.c ? ': ' + l.c : ''))}">${l.d === 'REJECTED' ? 'Bị từ chối' : l.d === 'REVERTED' ? 'Bị hoàn phiếu' : 'Bị trả lại'}</span><div class="sub">${esc(l.by)}${l.c ? ' – ' + esc(l.c) : ''}</div>` : payPill(p.status, dOf(p)) + (p.approved_at && ['APPROVED','PART_PAID'].includes(p.status) ? `<div class="sub" title="Ngày Kế toán trưởng duyệt">KTT duyệt ${fdate(p.approved_at)}</div>` : '') + assignSub(p, dOf(p)); }},
+    {h:'', f:p => `<span class="row-acts" data-prefetch-pr="${esc(p.payment_request_id)}">` + (p.status === 'DRAFT' && !((S.boot.workflow || {}).ACTIVE || {})['PAYMENT_REQUEST|' + p.payment_request_id] && (sameMail(p.requester_email) || S.boot.user.role === 'ADMIN') ? `<button class="btn sm ${((S.boot.workflow || {}).LAST || {})['PAYMENT_REQUEST|' + p.payment_request_id] ? '' : 'ghost'}" onclick="editPaymentRequest('${esc(p.payment_request_id)}')">${icon('edit')} Sửa</button>` : '') + submitBtn('PAYMENT_REQUEST', p) + `<button class="btn sm ghost" onclick="go('paymentPrint','${esc(p.payment_request_id)}')">${icon('file')} In ĐNTT</button>` + `<button class="btn sm ghost" title="Mở báo cáo dòng tiền tổng kèm đề nghị này để in" onclick="printWithCashflow('${esc(p.payment_request_id)}','${esc(p.contract_id)}')">${icon('chart')} In kèm dòng tiền</button>` + (paidOf(p) > 0 ? `<button class="btn sm ghost" title="Xem các đợt đã ${isIn(dOf(p)) ? 'thu' : 'chi'}" onclick="paymentHistory('${esc(p.payment_request_id)}')">${icon('clock')} Các đợt</button>` : '') + wfActions('PAYMENT_REQUEST', p.payment_request_id, p.status, p.requester_email, 'đề nghị ' + p.request_code) + payActions(p, dOf(p), paidOf(p)) + '</span>'}
   ], rows, {empty: 'Chưa có đề nghị thanh toán.'});
 }
 function txTable(tx, reqs) {
@@ -3715,7 +3759,7 @@ async function newPaymentRequest(contractId, wantDir, scheduleId, edit) {
 }
 // Hộp lý do trả lại / từ chối (hiện ở đầu form sửa).
 function returnNoteHtml(l) {
-  return `<span class="return-note"><b>${l.decision === 'REJECTED' ? 'Bị từ chối' : 'Bị trả lại'}</b> bởi ${esc(l.by)}${l.at ? ' · ' + fdate(l.at) : ''}${l.comment ? ': <i>' + esc(l.comment) + '</i>' : ''}</span>`;
+  return `<span class="return-note"><b>${l.decision === 'REJECTED' ? 'Bị từ chối' : l.decision === 'REVERTED' ? 'Bị hoàn phiếu' : 'Bị trả lại'}</b> bởi ${esc(l.by)}${l.at ? ' · ' + fdate(l.at) : ''}${l.comment ? ': <i>' + esc(l.comment) + '</i>' : ''}</span>`;
 }
 // Tỷ lệ thu hồi tạm ứng mỗi đợt của HĐ: ô riêng; để trống thì bằng tỷ lệ tạm ứng.
 const advRateOf = c => c && c.advance_recovery_rate !== '' && c.advance_recovery_rate != null ? N(c.advance_recovery_rate) : N((c || {}).advance_rate);
