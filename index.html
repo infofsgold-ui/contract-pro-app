@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-build="76505079e7" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="vi" data-build="844c7456c8" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Contract Pro</title>
 <meta name="theme-color" content="#efeee7">
@@ -876,7 +876,7 @@ input.f.ro{background:var(--surface-3);color:var(--text-2)}
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts"></div>
 <script>
-window.CMP_BUILD = "76505079e7";
+window.CMP_BUILD = "844c7456c8";
 window.CMP_API_URL = "https://script.google.com/macros/s/AKfycbzIXM_b0CbZELvNOamNOFe6tr680EO6qqebVB4QXlrVix1IrsRdfrxKp_sfOFSerFnB0g/exec";
 window.google = { script: { get run() {
   let ok = function () {}, fail = function () {};
@@ -1710,6 +1710,8 @@ PAGES.contract = async function (id) {
     ['Thanh toán', d.transactions.length > 0], ['Bảo hành', d.warranties.length > 0], ['Đóng HĐ', c.status === 'CLOSED']];
   const curIdx = stages.findIndex(s => !s[1]);
   const isOpen = !['TERMINATED','CLOSED'].includes(c.status);
+  // HĐ đã thanh lý: vẫn thanh toán nốt công nợ / quyết toán và giải tỏa tiền giữ lại bảo hành.
+  const liq = c.status === 'CLOSED' && !!c.liquidation_date;
   const approvedC = ['ACTIVE','COMPLETED'].includes(c.status), pendingC = !!(S.boot.workflow.ACTIVE || {})['CONTRACT|' + id];
   const activeG = (d.guarantees || []).filter(g => g.status !== 'RELEASED' && daysTo(g.expiry_date) >= 0);
   const tabs = [
@@ -1733,7 +1735,7 @@ PAGES.contract = async function (id) {
           ${['ACTIVE','COMPLETED'].includes(c.status) && canRole('CONTRACT') ? `<button class="btn ghost" onclick="liquidateUi('${esc(id)}')">${icon('flag')} Thanh lý HĐ</button>` : ''}
           ${isOpen && approvedC && canRole('CONTRACT') ? `<button class="btn ghost" onclick="newAcceptance('${esc(id)}')">${icon('plus')} Nghiệm thu</button>` : ''}
           ${isOpen && approvedC && canRole('CONTRACT','ACCOUNTANT') ? `<button class="btn ghost" onclick="startAdvanceRequest('${esc(id)}')">${icon('plus')} Tạm ứng</button>` : ''}
-          ${isOpen && approvedC && canRole('CONTRACT','ACCOUNTANT') ? `<button class="btn" onclick="newPaymentRequest('${esc(id)}')">${icon('plus')} ${isIn(c.contract_direction) ? 'Lập đề nghị thu' : 'Lập đề nghị thanh toán'}</button>` : ''}
+          ${((isOpen && approvedC) || liq) && canRole('CONTRACT','ACCOUNTANT') ? `<button class="btn" onclick="newPaymentRequest('${esc(id)}')">${icon('plus')} ${isIn(c.contract_direction) ? 'Lập đề nghị thu' : 'Lập đề nghị thanh toán'}</button>` : ''}
         </div>
       </div>
       <div class="stack-bar" title="Trên giá trị HĐ điều chỉnh ${esc(money(cv))}">${segs.map(s => s[0] > 0 ? `<i style="flex:${s[0]};background:${s[1]}" title="${esc(s[2])}: ${esc(money(s[0]))}"></i>` : '').join('')}</div>
@@ -1757,7 +1759,7 @@ PAGES.contract = async function (id) {
         <div>Ngân sách được duyệt (trước VAT)<b>${c.budget_excl_vat === '' || c.budget_excl_vat == null ? '—' : money(c.budget_excl_vat)}</b></div>
         <div>Gói thầu / hạng mục<b>${esc(c.package_name || '—')}</b></div>
         <div>Hình thức HĐ<b>${esc(PRICE_FORM_LABEL[priceFormOfC(c)])}</b></div>
-        ${c.liquidation_date ? `<div>Thanh lý HĐ<b>${fdate(c.liquidation_date)}${c.liquidation_no ? ' · BB ' + esc(c.liquidation_no) : ''}</b>${c.liquidation_doc_url ? fileLink(c.liquidation_doc_url, 'Biên bản thanh lý') : ''}</div>` : ''}
+        ${c.liquidation_date ? `<div title="Đã thanh lý: vẫn lập đề nghị thanh toán công nợ / quyết toán và giải tỏa tiền giữ lại bảo hành; không lập thêm nghiệm thu, phụ lục, tạm ứng">Thanh lý HĐ<b>${fdate(c.liquidation_date)}${c.liquidation_no ? ' · BB ' + esc(c.liquidation_no) : ''}</b>${c.liquidation_doc_url ? fileLink(c.liquidation_doc_url, 'Biên bản thanh lý') : ''}</div>` : ''}
         <div>Quản lý HĐ<b>${esc(c.contract_manager_email || '—')}</b></div>
         <div>Ngày ký<b>${fdate(c.sign_date)}</b></div>
         <div>Ngày hiệu lực<b>${fdate(c.effective_date)}</b></div>
@@ -3271,7 +3273,7 @@ async function liquidateUi(id) {
   const c = L.contract(id) || S.curContract || {};
   let info; try { info = await callApi('liquidationInfo', {contract_id: id}); } catch (e) { toast(e.message, true); return; }
   openForm({title: 'Thanh lý hợp đồng – ' + (c.contract_code || ''), submit: 'Thanh lý hợp đồng',
-    intro: 'Nhập thông tin biên bản thanh lý đã được 2 bên ký và tải file. Sau khi thanh lý, hợp đồng chuyển <b>Đã thanh lý</b> – không lập thêm nghiệm thu, đề nghị thanh toán, phụ lục, giải tỏa bảo hành.'
+    intro: 'Nhập thông tin biên bản thanh lý đã được 2 bên ký và tải file. Sau khi thanh lý, hợp đồng chuyển <b>Đã thanh lý</b> – không lập thêm nghiệm thu, phụ lục, tạm ứng; <b>vẫn lập đề nghị thanh toán</b> công nợ / quyết toán còn lại và <b>giải tỏa tiền giữ lại bảo hành</b>.'
       + (info.warnings.length ? `<div class="imp-msg bad" style="margin-top:8px">${icon('alert')}<span><b>Hợp đồng còn:</b> ${esc(info.warnings.join('; '))}.</span></div>` : ''),
     fields: [
       {name:'liquidation_date', label:'Ngày thanh lý', type:'date', required:1, value: today(), max: today()},
@@ -3617,7 +3619,7 @@ async function newPaymentRequest(contractId, wantDir, scheduleId, edit) {
     submit: edit ? 'Lưu & trình lại' : 'Lưu & trình duyệt',
     intro: (edit && edit.last_return ? returnNoteHtml(edit.last_return) : '') + `<span id="payIntro">${INTRO[isIn(wantDir) ? 'IN' : 'OUT']}</span>`,
     fields: [
-      {name:'contract_id', label:'Hợp đồng', type:'combo', placeholder:'Gõ số HĐ, tên HĐ, đối tác hoặc MST…', required:1, full:1, options: contractOptions(c => ['ACTIVE','COMPLETED'].includes(c.status) && (!wantDir || (c.contract_direction || 'OUT') === wantDir)), value: contractId,
+      {name:'contract_id', label:'Hợp đồng', type:'combo', placeholder:'Gõ số HĐ, tên HĐ, đối tác hoặc MST…', required:1, full:1, options: contractOptions(c => (['ACTIVE','COMPLETED'].includes(c.status) || (c.status === 'CLOSED' && !!c.liquidation_date)) && (!wantDir || (c.contract_direction || 'OUT') === wantDir)), value: contractId,
         disabled: edit ? 1 : 0,
         hint: edit ? 'Không đổi hợp đồng khi sửa đề nghị' : wantDir ? (isIn(wantDir) ? 'Hợp đồng đầu vào (ký với CĐT / Tổng thầu) đã được duyệt' : 'Hợp đồng đầu ra (ký với NCC / thầu phụ) đã được duyệt') : 'Chỉ hợp đồng đã được duyệt',
         init: f => { setMode(f); if (edit) { setTimeout(() => prefillPaymentForm(f, edit)); qsa('[data-combo="contract_id"] input, [data-combo="contract_id"] button', f).forEach(x => x.disabled = true); } }},
