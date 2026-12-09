@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-build="df2345cde7" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="vi" data-build="5d291bea7c" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Contract Pro</title>
 <meta name="theme-color" content="#efeee7">
@@ -876,7 +876,7 @@ input.f.ro{background:var(--surface-3);color:var(--text-2)}
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts"></div>
 <script>
-window.CMP_BUILD = "df2345cde7";
+window.CMP_BUILD = "5d291bea7c";
 window.CMP_API_URL = "https://script.google.com/macros/s/AKfycbzIXM_b0CbZELvNOamNOFe6tr680EO6qqebVB4QXlrVix1IrsRdfrxKp_sfOFSerFnB0g/exec";
 window.google = { script: { get run() {
   let ok = function () {}, fail = function () {};
@@ -2992,10 +2992,11 @@ function settingsNotify(box) {
    ========================================================================= */
 // [id, nhãn, dòng phụ]: dòng phụ có đối tác + MST + pháp nhân để ô chọn hợp đồng tìm được theo MST / tên đối tác / số HĐ.
 const supOfId = id => (S.boot.lookups.suppliers || []).find(x => x.supplier_id === id) || {};
-const contractOptions = filter => (S.boot.contracts || []).filter(c => !['TERMINATED','CLOSED'].includes(c.status) && (!filter || filter(c)))
+// HĐ chấm dứt / đã đóng không chọn được; HĐ ĐÃ THANH LÝ (CLOSED có ngày thanh lý) chỉ hiện khi bộ lọc của form cho phép (VD: đề nghị thanh toán).
+const contractOptions = filter => (S.boot.contracts || []).filter(c => c.status !== 'TERMINATED' && !(c.status === 'CLOSED' && !c.liquidation_date) && (!filter || filter(c)))
   .map(c => { const sp = supOfId(c.supplier_id);
     return [c.contract_id, c.contract_code + ' – ' + c.contract_name,
-      [(isIn(c.contract_direction) ? 'Thu · ' : 'Chi · ') + (sp.supplier_name || ''), sp.tax_code ? 'MST ' + sp.tax_code : '', L.company(c.company_id)].filter(Boolean).join(' · ')]; });
+      [(c.status === 'CLOSED' ? 'Đã thanh lý · ' : '') + (isIn(c.contract_direction) ? 'Thu · ' : 'Chi · ') + (sp.supplier_name || ''), sp.tax_code ? 'MST ' + sp.tax_code : '', L.company(c.company_id)].filter(Boolean).join(' · ')]; });
 const lineCalc = rows => rows.map(r => `<div class="row ${r[2] || ''}"><span>${r[0]}</span><span class="num">${r[1]}</span></div>`).join('');
 
 function editContract() { if (S.curContract) newContract(S.curContract); }
