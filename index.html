@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-build="844c7456c8" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="vi" data-build="df2345cde7" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Contract Pro</title>
 <meta name="theme-color" content="#efeee7">
@@ -876,7 +876,7 @@ input.f.ro{background:var(--surface-3);color:var(--text-2)}
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts"></div>
 <script>
-window.CMP_BUILD = "844c7456c8";
+window.CMP_BUILD = "df2345cde7";
 window.CMP_API_URL = "https://script.google.com/macros/s/AKfycbzIXM_b0CbZELvNOamNOFe6tr680EO6qqebVB4QXlrVix1IrsRdfrxKp_sfOFSerFnB0g/exec";
 window.google = { script: { get run() {
   let ok = function () {}, fail = function () {};
@@ -3298,6 +3298,10 @@ function newAppendix(contractId) {
   const d = S.curContractDetail && S.curContractDetail.contract && S.curContractDetail.contract.contract_id === contractId ? S.curContractDetail : null;
   const boq = d ? d.boq || [] : [], pf = priceFormOfC(c || (d && d.contract));
   const boqTot = boq.reduce((t, b) => t + N(b.line_value), 0);
+  const cc = c || (d && d.contract) || {}, vatRate = N(cc.vat_rate);
+  // Giá trị HĐ gồm VAT hiện tại: lấy từ chi tiết HĐ (VAT phụ lục theo số đã nhập); không có thì ước theo thuế suất.
+  const inclNow = d && d.contract_value_incl != null ? N(d.contract_value_incl)
+    : Math.round(N(cc.contract_value) + (cc.original_vat_amount !== '' && cc.original_vat_amount != null ? N(cc.original_vat_amount) : N(cc.original_value_excl_vat) * vatRate / 100) + (N(cc.contract_value) - N(cc.original_value_excl_vat)) * vatRate / 100);
   const sig = r => [r.boq_id || '', N(r.contract_qty), N(r.unit_price), String(r.item_name || ''), String(r.unit || '')].join('|');
   const before = boq.map(sig).join('#');
   openForm({title: 'Thêm phụ lục – ' + (c ? c.contract_code : ''), submit: 'Lưu phụ lục', wide: boq.length ? 1 : 0,
@@ -3306,13 +3310,21 @@ function newAppendix(contractId) {
     fields: [
       {name:'appendix_code', label:'Số phụ lục', required:1}, {name:'appendix_date', label:'Ngày ký', type:'date', value:today()},
       {name:'value_change_excl_vat', label:'Giá trị thay đổi trước VAT (₫)', type:'money', required: boq.length ? 0 : 1, hint: boq.length ? 'Để trống = tự tính theo bảng hạng mục điều chỉnh' : ''},
-      {name:'vat_change', label:'VAT thay đổi (₫)', type:'money', value:0},
+      {name:'vat_change', label:'VAT thay đổi (₫)', type:'money', value:0, hint:'Tự tính theo thuế suất HĐ ' + nf1.format(vatRate) + '% – sửa được',
+        // Sửa tay ô VAT thì giữ số đã nhập; sửa giá trị trước VAT thì VAT tự tính lại (nếu chưa sửa tay).
+        init: form => form.addEventListener('input', e => { const F = form.elements;
+          if (e.target.name === 'vat_change') F.vat_change.dataset.manual = '1';
+          if (e.target.name === 'value_change_excl_vat' && !F.vat_change.dataset.manual) setMoney(F.vat_change, Math.round(parseMoney(F.value_change_excl_vat.value) * vatRate / 100)); }, true)},
       {name:'reason', label:'Lý do điều chỉnh', type:'textarea', full:1, required:1}, {name:'document_url', label:'Link văn bản (Drive)', full:1},
       {name:'signed_file', label:'Bản phụ lục đã ký (PDF, nếu có – tối đa ' + MAX_PDF_MB + ' MB)', type:'file', full:1},
       ...(boq.length ? [{type:'section', label:'Bảng hạng mục sau điều chỉnh', hint:'Sửa khối lượng / đơn giá, thêm hoặc bỏ hạng mục. Không sửa gì thì phụ lục chỉ điều chỉnh giá trị.'},
         boqField({project: () => c ? c.project_id : (d.contract || {}).project_id, contractId: contractId, lines: boq})] : [])
     ],
-    calc: o => c ? lineCalc([['Giá trị HĐ hiện tại', money(c.contract_value)], ['Thay đổi', money(o.value_change_excl_vat)], ['Sau điều chỉnh', money(N(c.contract_value) + N(o.value_change_excl_vat)), 'total']]) : '',
+    calc: o => { if (!c && !d) return '';
+      const ex0 = N((c || d.contract).contract_value), dx = N(o.value_change_excl_vat), dv = N(o.vat_change), vat0 = inclNow - ex0, sg = v => (v > 0 ? '+' : v < 0 ? '−' : '') + money(Math.abs(v));
+      return lineCalc([['Giá trị HĐ trước VAT hiện tại', money(ex0)], ['Thay đổi trước VAT', sg(dx)], ['Sau điều chỉnh – trước VAT', money(ex0 + dx)],
+        ['VAT hiện tại', money(vat0)], ['VAT thay đổi', sg(dv)], ['Sau điều chỉnh – VAT', money(vat0 + dv)],
+        ['Giá trị HĐ gồm VAT hiện tại', money(inclNow)], ['Sau điều chỉnh – gồm VAT', money(inclNow + dx + dv), 'total']]); },
     onSubmit: async o => {
       o.contract_id = contractId;
       if (boq.length) {
