@@ -144,7 +144,7 @@ html{scroll-behavior:smooth}
   <header>
     <div class="eyebrow">Contract Pro · Hướng dẫn vận hành</div>
     <h1>Quy trình hồ sơ Dự toán – Hợp đồng – Nghiệm thu – Thanh toán</h1>
-    <p class="lead">Dự toán của từng dự án là gốc: hợp đồng chọn hạng mục từ dự toán, nghiệm thu nhập khối lượng từng hạng mục. Ba loại hồ sơ đi cùng một nhịp năm bước và chỉ <b>Kế toán trưởng</b> duyệt. Hồ sơ sau chỉ mở được khi hồ sơ trước đã duyệt: hợp đồng đã duyệt mới lập nghiệm thu, đợt nghiệm thu đã duyệt mới lập đề nghị thanh toán.</p>
+    <p class="lead">Dự toán của từng dự án là gốc: hợp đồng chọn hạng mục từ dự toán, nghiệm thu nhập khối lượng từng hạng mục. Hợp đồng, bảng hạng mục, phụ lục <b>không phê duyệt</b> – có hiệu lực ngay khi lưu, sửa phải có lý do và file căn cứ. Nghiệm thu đi kèm đề nghị thanh toán: <b>Kế toán trưởng</b> soát và duyệt một lần cho cả hai.</p>
     <ol class="steps5">
       <li><b>1</b>Tạo hồ sơ</li><li><b>2</b>Trình duyệt</li><li><b>3</b>Duyệt hồ sơ</li><li><b>4</b>Thanh toán</li><li><b>5</b>Kết thúc</li>
     </ol>
@@ -157,7 +157,7 @@ html{scroll-behavior:smooth}
     </div>
     <figure>
       <div class="diagram">
-        <svg viewBox="0 0 1100 540" role="img" aria-label="Hợp đồng: Nháp, trình duyệt, Kế toán trưởng duyệt thành Đang thực hiện. Nghiệm thu chỉ lập khi hợp đồng đã duyệt: Nháp, trình duyệt, Kế toán trưởng duyệt thành Đã duyệt. Thanh toán chọn đợt nghiệm thu đã duyệt: Nháp, Lưu và trình duyệt, Kế toán trưởng duyệt thành Chờ chi, in và ký, chi tiền, Kế toán ghi nhận chi thành Đã chi. Trả lại đưa hồ sơ về Nháp; Từ chối kết thúc hồ sơ.">
+        <svg viewBox="0 0 1100 540" role="img" aria-label="Hợp đồng: lưu là Đang thực hiện ngay, không phê duyệt; sửa phải có lý do và file căn cứ. Nghiệm thu lưu Nháp, gắn vào đề nghị thanh toán và trình cùng, Kế toán trưởng duyệt đề nghị là duyệt luôn đợt nghiệm thu. Thanh toán chọn đợt nghiệm thu hoặc đơn đặt hàng: Lưu và trình, Kế toán trưởng duyệt thành Chờ chi, in và ký, chi tiền, Kế toán ghi nhận chi thành Đã chi. Trả lại đưa hồ sơ về Nháp; Từ chối kết thúc hồ sơ.">
           <defs>
             <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
             <marker id="ah-back" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="t-pend"/></marker>
@@ -177,38 +177,33 @@ html{scroll-behavior:smooth}
           <text class="col-t" x="800" y="22" text-anchor="middle">4 · THANH TOÁN</text>
           <text class="col-t" x="1010" y="22" text-anchor="middle">5 · KẾT THÚC</text>
 
-          <!-- HỢP ĐỒNG (tâm y=110) -->
-          <rect class="pill p-draft" x="110" y="88" width="120" height="44" rx="22"/><text class="pill-t t-draft" x="170" y="110">Nháp</text>
-          <rect class="pill p-pend" x="320" y="88" width="120" height="44" rx="22"/><text class="pill-t t-pend" x="380" y="110">Chờ duyệt</text>
+          <!-- HỢP ĐỒNG (tâm y=110): không phê duyệt -->
+          <rect class="pill p-draft" x="110" y="88" width="120" height="44" rx="22"/><text class="pill-t t-draft" x="170" y="110">Lưu hợp đồng</text>
           <rect class="pill p-ok" x="520" y="88" width="140" height="44" rx="22"/><text class="pill-t t-ok" x="590" y="110">Đang thực hiện</text>
-          <line class="edge" x1="232" y1="110" x2="318" y2="110" marker-end="url(#ah)"/>
-          <text class="lbl" x="275" y="102">Trình duyệt</text><text class="who" x="275" y="126">QL HĐ</text>
-          <line class="edge" x1="442" y1="110" x2="518" y2="110" marker-end="url(#ah)"/>
-          <text class="lbl" x="480" y="102">Phê duyệt</text><text class="who" x="480" y="126">Kế toán trưởng</text>
-          <path class="edge-back" d="M380,87 C380,58 170,58 170,85" marker-end="url(#ah-back)"/>
-          <text class="lbl-back" x="275" y="62">Trả lại / Từ chối → sửa, trình lại</text>
+          <line class="edge" x1="232" y1="110" x2="518" y2="110" marker-end="url(#ah)"/>
+          <text class="lbl" x="375" y="102">Có hiệu lực ngay – không phê duyệt</text><text class="who" x="375" y="126">QL HĐ</text>
+          <path class="edge-back" d="M640,87 C640,52 540,52 540,85" marker-end="url(#ah-back)"/>
+          <text class="lbl-back" x="590" y="56">Sửa / Phụ lục: lý do + file căn cứ</text>
 
           <!-- phụ thuộc HĐ → NT -->
           <polyline class="edge-dep" points="662,110 700,110 700,190 170,190 170,246" marker-end="url(#ah-dep)"/>
-          <text class="lbl-dep" x="712" y="160">Chỉ HĐ đã duyệt</text><text class="lbl-dep" x="712" y="175">mới lập nghiệm thu</text>
+          <text class="lbl-dep" x="712" y="160">Lưu HĐ xong là lập</text><text class="lbl-dep" x="712" y="175">nghiệm thu, đơn đặt hàng</text>
 
           <!-- NGHIỆM THU (tâm y=270) -->
           <rect class="pill p-draft" x="110" y="248" width="120" height="44" rx="22"/><text class="pill-t t-draft" x="170" y="270">Nháp</text>
           <rect class="pill p-pend" x="320" y="248" width="120" height="44" rx="22"/><text class="pill-t t-pend" x="380" y="270">Chờ duyệt</text>
           <rect class="pill p-ok" x="530" y="248" width="120" height="44" rx="22"/><text class="pill-t t-ok" x="590" y="270">Đã duyệt</text>
-          <rect class="pill p-bad" x="545" y="306" width="90" height="30" rx="15"/><text class="pill-t t-bad" x="590" y="321" style="font-size:12px">Từ chối</text>
+          <text class="who" x="590" y="318">Duyệt 1 lần cùng ĐNTT</text>
           <line class="edge" x1="232" y1="270" x2="318" y2="270" marker-end="url(#ah)"/>
-          <text class="lbl" x="275" y="262">Trình duyệt</text><text class="who" x="275" y="286">QL HĐ</text>
+          <text class="lbl" x="275" y="262">Trình cùng ĐNTT</text><text class="who" x="275" y="286">QL HĐ · Kế toán</text>
           <line class="edge" x1="442" y1="270" x2="528" y2="270" marker-end="url(#ah)"/>
-          <text class="lbl" x="485" y="262">Phê duyệt</text><text class="who" x="485" y="286">Kế toán trưởng</text>
-          <path class="edge-bad" d="M420,290 L543,318" marker-end="url(#ah-bad)"/>
-          <text class="lbl-bad" x="452" y="318" text-anchor="middle">Từ chối</text>
+          <text class="lbl" x="485" y="262">Duyệt ĐNTT</text><text class="who" x="485" y="286">Kế toán trưởng</text>
           <path class="edge-back" d="M380,247 C380,218 170,218 170,245" marker-end="url(#ah-back)"/>
-          <text class="lbl-back" x="275" y="222">Trả lại → sửa, trình lại</text>
+          <text class="lbl-back" x="275" y="222">Trả lại ĐNTT → đợt về Nháp</text>
 
           <!-- phụ thuộc NT → TT -->
           <polyline class="edge-dep" points="652,270 700,270 700,350 170,350 170,406" marker-end="url(#ah-dep)"/>
-          <text class="lbl-dep" x="712" y="300">Chọn đợt nghiệm thu</text><text class="lbl-dep" x="712" y="315">đã duyệt</text>
+          <text class="lbl-dep" x="712" y="300">Chọn đợt nghiệm thu (Nháp)</text><text class="lbl-dep" x="712" y="315">hoặc đơn đặt hàng – chỉ nhập SL</text>
 
           <!-- THANH TOÁN (tâm y=430) -->
           <rect class="pill p-draft" x="110" y="408" width="120" height="44" rx="22"/><text class="pill-t t-draft" x="170" y="430">Nháp</text>
@@ -233,7 +228,7 @@ html{scroll-behavior:smooth}
           <text class="who" x="1010" y="490">đến khi đủ hoặc chọn Kết thúc</text>
         </svg>
       </div>
-      <figcaption>Mũi tên xanh là điều kiện mở hồ sơ kế tiếp. Nét đứt vàng là <b>Trả lại</b>: hồ sơ về Nháp để sửa và trình lại. Mũi tên đỏ là <b>Từ chối</b>: hồ sơ dừng (riêng hợp đồng bị từ chối quay về Nháp). “Chi tiền” diễn ra ngoài hệ thống (ngân hàng / quỹ). Mọi bước duyệt do <b>Kế toán trưởng</b> thực hiện (Lãnh đạo chỉ theo dõi); email báo duyệt có nút mở thẳng hồ sơ cần duyệt.</figcaption>
+      <figcaption>Mũi tên xanh là điều kiện mở hồ sơ kế tiếp. Nét đứt vàng là <b>Trả lại</b>: hồ sơ về Nháp để sửa và trình lại. Mũi tên đỏ là <b>Từ chối</b>: đề nghị dừng (đợt nghiệm thu đi kèm về Nháp). “Chi tiền” diễn ra ngoài hệ thống (ngân hàng / quỹ). Mọi bước duyệt do <b>Kế toán trưởng</b> thực hiện (Lãnh đạo chỉ theo dõi); email báo duyệt có nút mở thẳng hồ sơ cần duyệt.</figcaption>
     </figure>
   </section>
 
@@ -356,19 +351,19 @@ html{scroll-behavior:smooth}
         <div class="role-h"><h3>Quản lý hợp đồng</h3><span class="tag">Người lập hồ sơ</span></div>
         <ol class="flow">
           <li><div><span class="stage">Dự toán</span><b>Nhập dự toán dự án</b> (một lần, trước khi ký HĐ): menu <b>Dự toán</b> → dự án → <span class="btn-l">Nhập từ Excel</span> (Excel / PDF / ảnh) hoặc <span class="btn-l">Thêm dòng</span>. Xem mục <a href="#h-boq">Dự toán</a> ở trên.</div></li>
-          <li><div><span class="stage">Tạo</span><b>Tạo hợp đồng.</b> Menu Hợp đồng → <span class="btn-l">Tạo hợp đồng</span>, chọn pháp nhân, dự án, đối tác, tỷ lệ tạm ứng / giữ lại, lãi quá hạn; mục <b>Hạng mục theo dự toán</b> chọn hạng mục, khối lượng, đơn giá HĐ (giá trị tự cộng); đính kèm bảo lãnh, tờ trình (PDF) → <span class="btn-l">Lưu hợp đồng</span>. Hợp đồng ở trạng thái <span class="st s-draft">Nháp</span>.</div></li>
-          <li><div><span class="stage">Trình</span><b>Trình duyệt hợp đồng.</b> Mở hợp đồng → <span class="btn-l">Trình duyệt</span>. Kế toán trưởng nhận việc (thông báo và email có link mở thẳng hồ sơ).</div></li>
-          <li><div><span class="stage">Sửa</span><b>Bị trả lại hoặc từ chối:</b> xem ý kiến ở tab <b>Lịch sử duyệt</b> → <span class="btn-l">Sửa hợp đồng</span> → <span class="btn-l">Trình duyệt</span> lại.<div class="path">Đang chờ duyệt thì không sửa được. Đã duyệt thì giá trị, VAT, pháp nhân, dự án, đối tác bị khóa: điều chỉnh qua <span class="btn-l">Phụ lục</span> (Kế toán trưởng duyệt). Sửa hạng mục HĐ đã duyệt phải ghi lý do.</div></div></li>
-          <li><div><span class="stage">Tạo</span><b>Lập nghiệm thu</b> khi hợp đồng đã <span class="st s-ok">Đang thực hiện</span>: trong hợp đồng → <span class="btn-l">Nghiệm thu</span>, nhập kỳ. HĐ có hạng mục: nhập <b>khối lượng kỳ này từng hạng mục</b>, giá trị và VAT tự tính; HĐ chưa có hạng mục: nhập giá trị trước VAT, tiền VAT → <span class="btn-l">Lưu nghiệm thu</span>. Mã tự cấp dạng <code>01-Số HĐ</code>.</div></li>
-          <li><div><span class="stage">Trình</span><b>Trình duyệt nghiệm thu:</b> trang Nghiệm thu, dòng của đợt → <span class="btn-l">Trình duyệt</span>. Kế toán trưởng duyệt.</div></li>
+          <li><div><span class="stage">Tạo</span><b>Tạo hợp đồng.</b> Menu Hợp đồng → <span class="btn-l">Tạo hợp đồng</span>, chọn pháp nhân, dự án, đối tác, tỷ lệ tạm ứng / giữ lại, lãi quá hạn; mục <b>Hạng mục theo dự toán</b> chọn hạng mục, khối lượng, đơn giá HĐ (giá trị tự cộng); đính kèm bảo lãnh, tờ trình (PDF) → <span class="btn-l">Lưu hợp đồng</span>. Hợp đồng <b>có hiệu lực ngay</b> – <span class="st s-ok">Đang thực hiện</span> (không cần phê duyệt).<div class="path">Loại HĐ <b>Tư vấn / Hàng hóa / Dịch vụ</b>: hạng mục chọn từ <b>Danh mục Vật tư + Hàng hóa</b> (Danh mục → Vật tư + Hàng hóa; loại HĐ nào dùng danh mục này đánh dấu ở Danh mục → Loại hợp đồng).</div></div></li>
+          <li><div><span class="stage">Sửa</span><b>Sửa hợp đồng / bảng hạng mục / phụ lục</b> khi nhập sai hoặc có thay đổi: <span class="btn-l">Sửa hợp đồng</span>, tab Hạng mục → <span class="btn-l">Sửa</span>, tab Phụ lục → <span class="btn-l">Sửa</span>. <b>Mỗi lần sửa bắt buộc ghi lý do và đính kèm file căn cứ (PDF)</b> – lưu ở tab <b>Lịch sử sửa</b>.</div></li>
+          <li><div><span class="stage">Phụ lục</span><b>Lập phụ lục:</b> tab Phụ lục → <span class="btn-l">Thêm phụ lục</span>, nhập <b>giá trị và VAT sau điều chỉnh</b> (không nhập phần chênh – phần chênh hiện ở khung "Sau điều chỉnh"); bảng hạng mục nhập <b>khối lượng / đơn giá sau điều chỉnh</b>. Có hiệu lực ngay từ ngày ký: đợt nghiệm thu, đơn đặt hàng lập sau dùng giá mới; đợt / đơn lập trước giữ giá cũ.</div></li>
+          <li><div><span class="stage">Tạo</span><b>Lập nghiệm thu</b> khi hợp đồng đã <span class="st s-ok">Đang thực hiện</span>: trong hợp đồng → <span class="btn-l">Nghiệm thu</span>, nhập kỳ. HĐ có hạng mục: nhập <b>khối lượng kỳ này từng hạng mục</b>, giá trị và VAT tự tính; HĐ chưa có hạng mục: nhập giá trị trước VAT, tiền VAT → <span class="btn-l">Lưu nghiệm thu</span> (Nháp). Mã tự cấp dạng <code>01-Số HĐ</code>.</div></li>
+          <li><div><span class="stage">Trình</span><b>Nghiệm thu không trình riêng:</b> lập đề nghị thanh toán chọn đợt Nháp này rồi trình – Kế toán trưởng soát và duyệt <b>một lần</b> cho cả đề nghị và đợt nghiệm thu.</div></li>
           <li><div><span class="stage">Tạo</span><b>Lập đề nghị tạm ứng</b> (nếu HĐ có tạm ứng): trang Thanh toán → <span class="btn-l">Lập đề nghị tạm ứng</span>, nút <span class="btn-l">Tạm ứng</span> trên HĐ, hoặc chọn <b>Loại đề nghị: Tạm ứng</b> trong form đề nghị thanh toán. Hạn mức = tỷ lệ tạm ứng × giá trị HĐ gồm VAT; mã <code>TU01-Số HĐ</code>; thu hồi dần ở các lần thanh toán sau.</div></li>
-          <li><div><span class="stage">Tạo</span><b>Lập đề nghị thanh toán:</b> menu Thanh toán → <span class="btn-l">Lập đề nghị thanh toán</span>. Chọn đợt nghiệm thu đã duyệt (hệ thống gợi ý khấu trừ), nhập nội dung, hóa đơn kèm theo, hình thức CK/TM, đơn vị hưởng → <span class="btn-l">Lưu &amp; trình duyệt</span>. Hồ sơ chuyển <span class="st s-pend">Chờ duyệt</span>.<div class="path">Bị trả lại: dòng đề nghị hiện nhãn <b>Bị trả lại</b> kèm lý do → <span class="btn-l">Sửa</span> (giữ số đề nghị) → <span class="btn-l">Lưu &amp; trình lại</span>.</div></div></li>
+          <li><div><span class="stage">Tạo</span><b>Lập đề nghị thanh toán:</b> menu Thanh toán → <span class="btn-l">Lập đề nghị thanh toán</span>. Chọn đợt nghiệm thu (Nháp – duyệt cùng đề nghị, hoặc đã duyệt; hệ thống gợi ý khấu trừ). <b>HĐ có đơn đặt hàng đã ký</b>: chọn <b>đơn đặt hàng</b> thay cho đợt nghiệm thu – hạng mục, đơn giá giữ theo đơn, chỉ nhập <b>số lượng</b>; hệ thống tự lập đợt nghiệm thu đi kèm, nhập nội dung, hóa đơn kèm theo, hình thức CK/TM, đơn vị hưởng → <span class="btn-l">Lưu &amp; trình duyệt</span>. Hồ sơ chuyển <span class="st s-pend">Chờ duyệt</span>.<div class="path">Bị trả lại: dòng đề nghị hiện nhãn <b>Bị trả lại</b> kèm lý do → <span class="btn-l">Sửa</span> (giữ số đề nghị) → <span class="btn-l">Lưu &amp; trình lại</span>.</div></div></li>
           <li><div><span class="stage">Thanh toán</span><b>Khi hồ sơ <span class="st s-wait">Chờ chi</span>:</b> bấm <span class="btn-l">In ĐNTT</span> → in Giấy đề nghị thanh toán, lấy chữ ký Trưởng bộ phận, Kế toán trưởng, Giám đốc / Tổng giám đốc → chuyển Kế toán.</div></li>
-          <li><div><span class="stage">Hình thức</span><b>Hình thức hợp đồng quyết định cách nghiệm thu:</b> <b>Cố định</b> – nghiệm thu không vượt KL HĐ, đổi KL / đơn giá phải lập <span class="btn-l">Phụ lục</span> kèm bảng hạng mục điều chỉnh (KTT duyệt thì hạng mục tự cập nhật). <b>Tạm tính</b> – được nghiệm thu vượt KL và sửa đơn giá thực tế, bắt buộc ghi lý do. <b>Nguyên tắc</b> – tab <b>Đơn đặt hàng</b>: lập đơn → 2 bên ký → <span class="btn-l">Tải bản 2 bên đã ký</span>; nghiệm thu chọn đơn, không vượt KL của đơn. HĐ <b>Cố định / Tạm tính</b> mua hàng giao nhiều đợt cũng lập được đơn (tùy chọn): nghiệm thu chọn đơn thì kiểm theo đơn; HĐ cố định: tổng KL các đơn không vượt KL hợp đồng.</div></li>
+          <li><div><span class="stage">Hình thức</span><b>Hình thức hợp đồng quyết định cách nghiệm thu:</b> <b>Cố định</b> – nghiệm thu không vượt KL HĐ, đổi đơn giá hạng mục đã nghiệm thu phải lập <span class="btn-l">Phụ lục</span> kèm bảng hạng mục sau điều chỉnh (áp ngay khi lưu). <b>Tạm tính</b> – được nghiệm thu vượt KL và sửa đơn giá thực tế, bắt buộc ghi lý do. <b>Nguyên tắc</b> – tab <b>Đơn đặt hàng</b>: lập đơn → 2 bên ký → <span class="btn-l">Tải bản 2 bên đã ký</span>; nghiệm thu chọn đơn, không vượt KL của đơn. HĐ <b>Cố định / Tạm tính</b> mua hàng giao nhiều đợt cũng lập được đơn (tùy chọn): nghiệm thu chọn đơn thì kiểm theo đơn; HĐ cố định: tổng KL các đơn không vượt KL hợp đồng.</div></li>
           <li><div><span class="stage">Bảo hành</span><b>Bắt đầu bảo hành:</b> khi <b>quyết toán công trình</b> (xây dựng) hoặc <b>bàn giao đưa vào sử dụng</b> (máy móc, thiết bị): mở hợp đồng → tab <b>Bảo hành</b> → <span class="btn-l">Ghi nhận quyết toán công trình</span> / <span class="btn-l">Ghi nhận bàn giao đưa vào sử dụng</span>, nhập ngày biên bản, giá trị quyết toán, file biên bản. Phần mềm tự tạo nghĩa vụ bảo hành (số tháng theo HĐ, tiền giữ lại = tổng đã giữ ở các đợt thanh toán) và chuyển HĐ sang <span class="st s-paid">Hoàn thành</span>.<div class="path">Tỷ lệ giữ lại và số tháng bảo hành nhập khi tạo HĐ (là điều khoản hợp đồng); tỷ lệ thu hồi tạm ứng mỗi đợt cũng nhập ở HĐ và sửa được ở từng đề nghị.</div></div></li>
-          <li><div><span class="stage">Kết thúc</span><b>Quyết toán &amp; thanh lý:</b> đợt nghiệm thu cuối chọn <b>Loại đợt: Quyết toán</b>, nhập bảo hành (và thanh lý nếu có) – KTT duyệt thì HĐ tự chuyển <span class="st s-paid">Hoàn thành</span> / Đã thanh lý. Thanh lý riêng: nút <span class="btn-l">Thanh lý HĐ</span> ở đầu trang hợp đồng, tải biên bản thanh lý đã ký.</div></li>
+          <li><div><span class="stage">Kết thúc</span><b>Quyết toán &amp; thanh lý:</b> đợt nghiệm thu cuối chọn <b>Loại đợt: Quyết toán</b>, nhập bảo hành (và thanh lý nếu có) – KTT duyệt đề nghị thanh toán kèm đợt này thì HĐ tự chuyển <span class="st s-paid">Hoàn thành</span> / Đã thanh lý. Thanh lý riêng: nút <span class="btn-l">Thanh lý HĐ</span> ở đầu trang hợp đồng, tải biên bản thanh lý đã ký.</div></li>
         </ol>
-        <div class="cant"><strong>Làm thêm:</strong> dự toán, hạng mục HĐ, phụ lục, tờ trình, bảo lãnh, lịch tiến độ, tạm ứng, nghĩa vụ bảo hành, đề nghị giải tỏa tiền giữ lại. <strong>Không làm:</strong> duyệt bất kỳ hồ sơ nào, ghi nhận chi.</div>
+        <div class="cant"><strong>Làm thêm:</strong> dự toán, hạng mục HĐ, phụ lục, tờ trình, bảo lãnh, lịch tiến độ, tạm ứng, nghĩa vụ bảo hành, đề nghị giải tỏa tiền giữ lại. <strong>Không làm:</strong> duyệt hồ sơ (nghiệm thu, thanh toán), ghi nhận chi.</div>
       </article>
 
       <article class="role r-acc" id="ketoan">
@@ -389,13 +384,13 @@ html{scroll-behavior:smooth}
         <div class="role-h"><h3>Kế toán trưởng</h3><span class="tag">Người duyệt duy nhất</span></div>
         <ol class="flow">
           <li><div><span class="stage">Nhận việc</span><b>Mở hộp duyệt:</b> menu <b>Chờ tôi duyệt</b> (số đỏ là số hồ sơ đang chờ), chuông thông báo, hoặc bấm <span class="btn-l">Mở hồ sơ để duyệt</span> trong email.</div></li>
-          <li><div><span class="stage">Duyệt</span><b>Duyệt hợp đồng:</b> chọn hồ sơ → xem giá trị, đối tác, tỷ lệ, tờ trình kèm theo; bấm link hợp đồng để xem hạng mục → <span class="btn-l">✓ Phê duyệt</span>, <span class="btn-l">↩ Trả lại</span> hoặc <span class="btn-l">✕ Từ chối</span> (hai nút sau bắt buộc ghi ý kiến).</div></li>
-          <li><div><span class="stage">Duyệt</span><b>Duyệt nghiệm thu:</b> bấm <span class="btn-l">Xem chi tiết khối lượng</span> để kiểm tra khối lượng kỳ này, lũy kế, đơn giá từng hạng mục → phê duyệt. Đợt đã duyệt mới được lập đề nghị thanh toán.</div></li>
-          <li><div><span class="stage">Duyệt</span><b>Duyệt đề nghị thanh toán:</b> bấm <span class="btn-l">Xem Giấy đề nghị thanh toán</span> để kiểm tra hóa đơn, khấu trừ, đơn vị hưởng → phê duyệt. Hồ sơ chuyển <span class="st s-wait">Chờ chi</span>.</div></li>
+
+
+          <li><div><span class="stage">Duyệt</span><b>Soát &amp; duyệt đề nghị thanh toán (kèm nghiệm thu):</b> hộp <b>Đợt nghiệm thu duyệt cùng đề nghị</b> liệt kê các đợt đi kèm (mở hợp đồng để xem chi tiết khối lượng); bấm <span class="btn-l">Xem Giấy đề nghị thanh toán</span> để kiểm tra hóa đơn, khấu trừ, đơn vị hưởng → phê duyệt <b>một lần</b>: đề nghị chuyển <span class="st s-wait">Chờ chi</span>, các đợt nghiệm thu đi kèm thành Đã duyệt. Trả lại / từ chối: các đợt về Nháp.</div></li>
           <li><div><span class="stage">Giao việc</span><b>Giao việc chi:</b> duyệt xong đề nghị CHI, form <b>Giao việc chi</b> tự mở → chọn Kế toán / Thủ quỹ, ghi chú (VD: chi 2 đợt). Giao sau: menu Thanh toán → lọc <b>Chưa giao người chi</b> → <span class="btn-l">Giao việc chi</span>. Đổi người giữa chừng: <span class="btn-l">Đổi người chi</span> (người cũ nhận thông báo).</div></li>
           <li><div><span class="stage">Ký</span><b>Ký bản in</b> ở ô Kế toán trưởng. Bản in ghi sẵn “Đã duyệt trên hệ thống: tên – ngày”.</div></li>
         </ol>
-        <div class="cant"><strong>Duyệt cả:</strong> phụ lục hợp đồng, giải tỏa tiền giữ lại bảo hành. <strong>Lưu ý:</strong> không duyệt được hồ sơ do chính mình lập. <strong>Không làm:</strong> lập / sửa hồ sơ, ghi nhận chi.</div>
+        <div class="cant"><strong>Duyệt cả:</strong> giải tỏa tiền giữ lại bảo hành. Hợp đồng, bảng hạng mục, phụ lục <b>không còn phê duyệt</b> (theo dõi qua Lịch sử sửa). <strong>Lưu ý:</strong> không duyệt được hồ sơ do chính mình lập. <strong>Không làm:</strong> lập / sửa hồ sơ, ghi nhận chi.</div>
       </article>
 
       <article class="role r-lead" id="lanhdao">
@@ -483,7 +478,7 @@ html{scroll-behavior:smooth}
       <li>Quản lý HĐ nhập dự toán cho các dự án đang triển khai trước khi ký hợp đồng mới; hợp đồng cũ có thể bổ sung hạng mục ở tab Hạng mục.</li>
       <li>Khai báo người ký trong Danh mục → Pháp nhân ký.</li>
       <li>Kế toán khai báo tài khoản ngân hàng, chi nhánh của nhà cung cấp và tài khoản chi của pháp nhân.</li>
-      <li>Hợp đồng đang ở trạng thái Nháp: Quản lý HĐ bấm Trình duyệt để được duyệt trước khi lập nghiệm thu.</li>
+      <li>Sau khi nâng cấp v1.30: Quản trị chạy <code>setupDatabase()</code> – hợp đồng Nháp và phụ lục chờ duyệt cũ tự chuyển sang có hiệu lực; thêm danh mục Vật tư + Hàng hóa.</li>
     </ol>
   </section>
 </div>
