@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-build="a64e0514a7" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="vi" data-build="2951138d1d" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Contract Pro</title>
 <meta name="theme-color" content="#efeee7">
@@ -877,7 +877,7 @@ input.f.ro{background:var(--surface-3);color:var(--text-2)}
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts"></div>
 <script>
-window.CMP_BUILD = "a64e0514a7";
+window.CMP_BUILD = "2951138d1d";
 window.CMP_API_URL = "https://script.google.com/macros/s/AKfycbzIXM_b0CbZELvNOamNOFe6tr680EO6qqebVB4QXlrVix1IrsRdfrxKp_sfOFSerFnB0g/exec";
 window.google = { script: { get run() {
   let ok = function () {}, fail = function () {};
@@ -1518,7 +1518,9 @@ function editAppendix(a) {
       {name:'edit_reason', label:'Lý do sửa', type:'textarea', required:1, full:1}, editFileField('phụ lục')
     ],
     calc: o => appendixCalc(now, o, base, bq.warn(o, base.ex)),
-    onSubmit: async o => { o.appendix_id = a.appendix_id; bq.apply(o, base); await callApi('updateAppendix', o); S.ui.contract = {tab: 'appendix', id: a.contract_id}; refresh('Đã sửa phụ lục ' + o.appendix_code + '.'); }});
+    onSubmit: async o => { o.appendix_id = a.appendix_id; bq.apply(o, base); const r = await callApi('updateAppendix', o);
+      S.ui.contract = {tab: 'appendix', id: a.contract_id};
+      refresh('Đã sửa phụ lục ' + o.appendix_code + (r && r.repriced_orders && r.repriced_orders.length ? '. Đơn đặt hàng cập nhật đơn giá mới: ' + r.repriced_orders.join(', ') : '') + '.'); }});
 }
 function submitApproval(type, id) {
   const steps = (S.boot.workflow[type] || {}).steps || [];
@@ -3407,7 +3409,7 @@ function appendixBoq(now, contractId, hint) {
   const st = {boq, before: boq.map(sig).join('#'), tot0: boq.reduce((t, b) => t + N(b.line_value), 0), tot: null, sig};
   st.tot = st.tot0;
   st.fields = boq.length ? [{type:'section', label:'Bảng hạng mục sau điều chỉnh', hint},
-    boqField({project: () => cc.project_id, contractId, lines: boq, material: materialType(cc.contract_type), onTotal: t => { st.tot = t; }})] : [];
+    boqField({project: () => cc.project_id, contractId, lines: boq, material: materialType(cc.contract_type), priceOpen: true, onTotal: t => { st.tot = t; }})] : [];
   // exBase: giá trị HĐ khi chưa có phụ lục này (sửa phụ lục) – phụ lục làm đổi giá trị mà bảng hạng mục giữ nguyên thì cảnh báo.
   st.warn = (o, exBase) => boq.length && Math.abs(N(o.value_after_excl_vat) - (exBase == null ? now.ex0 : exBase)) >= 1 && Math.abs(st.tot - st.tot0) < 1 && Math.abs(st.tot - N(o.value_after_excl_vat)) >= 1
     ? [['⚠ Giá trị HĐ đổi nhưng bảng hạng mục chưa đổi: đơn đặt hàng / nghiệm thu vẫn theo đơn giá cũ ' + nf0.format(N(boq[0].unit_price)) + (boq.length > 1 ? '…' : '') + ' – sửa đơn giá / khối lượng ở bảng bên dưới', '', 'warn']] : [];
@@ -3447,7 +3449,8 @@ function newAppendix(contractId) {
       const r = await callApi('createAppendix', o); S.ui.contract = {tab: 'appendix', id: contractId};
       if (file) { try { await callApi('uploadSignedFile', {entity_type: 'CONTRACT_APPENDIX', entity_id: r.appendix_id, file}); }
         catch (e) { toast('Đã lưu phụ lục nhưng chưa tải được bản đã ký: ' + e.message + ' – bấm "Tải bản đã ký" ở dòng phụ lục.', true); } }
-      await refresh('Đã lưu phụ lục ' + o.appendix_code + ' – có hiệu lực từ ' + fdate(o.appendix_date) + (r.boq_summary ? ' (hạng mục: ' + r.boq_summary + ')' : '') + '.'); }
+      await refresh('Đã lưu phụ lục ' + o.appendix_code + ' – có hiệu lực từ ' + fdate(o.appendix_date) + (r.boq_summary ? ' (hạng mục: ' + r.boq_summary + ')' : '')
+        + (r.repriced_orders && r.repriced_orders.length ? '. Đơn đặt hàng cập nhật đơn giá mới: ' + r.repriced_orders.join(', ') : '') + '.'); }
   });
 }
 function newAcceptance(contractId) {
@@ -6006,7 +6009,7 @@ function boqField(opts) {
       <td>${free ? `<input class="f" data-k="unit" style="width:70px" value="${esc(b.unit || '')}" ${locked ? 'disabled' : ''}>` : esc(b.unit)}</td>
       <td class="num">${qtyInput('contract_qty', b.contract_qty)}${locked ? `<div class="sub">đã NT chi tiết ${Q(det)}</div>` : ''}</td>
       ${opts.opening ? `<td class="num">${qtyInput('opening_qty', N(b.opening_qty) || '')}</td>` : ''}
-      <td class="num"><input class="f money" type="text" inputmode="numeric" autocomplete="off" data-money data-k="unit_price" value="${esc(fmtMoneyText(b.unit_price))}" ${locked ? 'disabled title="Đã có nghiệm thu – không đổi đơn giá"' : ''}></td>
+      <td class="num"><input class="f money" type="text" inputmode="numeric" autocomplete="off" data-money data-k="unit_price" value="${esc(fmtMoneyText(b.unit_price))}" ${locked && !opts.priceOpen ? 'disabled title="Đã có nghiệm thu – đổi đơn giá bằng phụ lục"' : locked ? 'title="Đã có nghiệm thu: đơn giá mới áp cho đợt nghiệm thu / đơn đặt hàng sau"' : ''}></td>
       <td class="num" data-v></td>
       <td>${locked ? '' : `<button type="button" class="icon-btn sm" data-rm title="Bỏ hạng mục">${icon('x')}</button>`}</td></tr>`;
   };
@@ -6031,7 +6034,7 @@ function boqField(opts) {
       const e = b.estimate_item_id ? estOf(b.estimate_item_id) : null, w = qs('[data-warn]', tr);
       const bad = (b.contract_qty === '' || isNaN(b.contract_qty) || !(N(b.contract_qty) > 0)) && b.contract_qty !== '';
       const badOpen = opts.opening && (isNaN(b.opening_qty) || N(b.opening_qty) > N(b.contract_qty) + 1e-9);
-      tr.classList.toggle('bad-row', bad || badOpen);
+      tr.classList.toggle('bad-row', !!(bad || badOpen));
       if (e) { const tot = others(e) + N(b.contract_qty), rem = N(e.qty) - others(e);
         w.innerHTML = tot > N(e.qty) + 1e-6 ? `<span class="pill bad">Vượt dự toán +${Q(tot - N(e.qty))} ${esc(e.unit)}</span> <span class="muted">(HĐ khác đã ký ${Q(others(e))})</span>`
           : `<span class="muted">Dự toán còn chưa ký (sau HĐ này): ${Q(Math.max(0, rem - N(b.contract_qty)))} ${esc(e.unit)}</span>`; }
