@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-build="3275f08527" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="vi" data-build="a64e0514a7" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Contract Pro</title>
 <meta name="theme-color" content="#efeee7">
@@ -877,7 +877,7 @@ input.f.ro{background:var(--surface-3);color:var(--text-2)}
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts"></div>
 <script>
-window.CMP_BUILD = "3275f08527";
+window.CMP_BUILD = "a64e0514a7";
 window.CMP_API_URL = "https://script.google.com/macros/s/AKfycbzIXM_b0CbZELvNOamNOFe6tr680EO6qqebVB4QXlrVix1IrsRdfrxKp_sfOFSerFnB0g/exec";
 window.google = { script: { get run() {
   let ok = function () {}, fail = function () {};
@@ -1505,18 +1505,20 @@ function editAppendix(a) {
   const now = appendixNow(a.contract_id);
   // Giá trị "sau điều chỉnh" khi sửa = giá trị HĐ hiện tại (gồm cả phụ lục này và các phụ lục khác) – đổi số này = đổi phần chênh của phụ lục này.
   const base = {ex: now.ex0 - N(a.value_change_excl_vat), vat: now.vat0 - N(a.vat_change)};
-  openForm({title: 'Sửa phụ lục ' + a.appendix_code, submit: 'Lưu sửa đổi',
+  const bq = appendixBoq(now, a.contract_id, 'Bảng hạng mục hiện hành của hợp đồng – sửa khối lượng / đơn giá theo phụ lục này (VD phụ lục đổi đơn giá). Đơn đặt hàng, nghiệm thu lập sau dùng đơn giá mới; đợt / đơn đã lập giữ giá cũ.');
+  openForm({title: 'Sửa phụ lục ' + a.appendix_code, submit: 'Lưu sửa đổi', wide: bq.boq.length ? 1 : 0,
     intro: 'Phụ lục đang có hiệu lực. Nhập lại <b>giá trị / VAT của hợp đồng sau điều chỉnh</b> (đã gồm các phụ lục khác). Mỗi lần sửa bắt buộc ghi lý do và đính kèm file căn cứ.'
-      + (a.boq_summary ? '<br>Phụ lục kèm điều chỉnh hạng mục (' + esc(a.boq_summary) + ') – muốn đổi bảng hạng mục, lập phụ lục mới.' : ''),
+      + (a.boq_summary ? '<br>Phụ lục đã điều chỉnh hạng mục: ' + esc(a.boq_summary) + '.' : ''),
     fields: [
       {name:'appendix_code', label:'Số phụ lục', required:1, value: a.appendix_code}, {name:'appendix_date', label:'Ngày ký', type:'date', required:1, value: String(a.appendix_date || '').slice(0, 10)},
       ...appendixValueFields(now, now.ex0, now.vat0),
       {name:'reason', label:'Nội dung / lý do điều chỉnh', type:'textarea', full:1, required:1, value: a.reason}, {name:'document_url', label:'Link văn bản (Drive)', full:1, value: a.document_url},
+      ...bq.fields,
       {type:'section', label:'Căn cứ sửa', hint:'Bắt buộc – lưu vào Lịch sử sửa của hợp đồng'},
       {name:'edit_reason', label:'Lý do sửa', type:'textarea', required:1, full:1}, editFileField('phụ lục')
     ],
-    calc: o => appendixCalc(now, o, base),
-    onSubmit: async o => { o.appendix_id = a.appendix_id; await callApi('updateAppendix', o); S.ui.contract = {tab: 'appendix', id: a.contract_id}; refresh('Đã sửa phụ lục ' + o.appendix_code + '.'); }});
+    calc: o => appendixCalc(now, o, base, bq.warn(o, base.ex)),
+    onSubmit: async o => { o.appendix_id = a.appendix_id; bq.apply(o, base); await callApi('updateAppendix', o); S.ui.contract = {tab: 'appendix', id: a.contract_id}; refresh('Đã sửa phụ lục ' + o.appendix_code + '.'); }});
 }
 function submitApproval(type, id) {
   const steps = (S.boot.workflow[type] || {}).steps || [];
@@ -3300,7 +3302,7 @@ function ordersView(d, c, id, canEdit) {
 function orderForm(contractId, orderId) {
   const d = S.curContractDetail || {}, o = orderId ? (S.curOrders || []).find(x => x.order_id === orderId) : null;
   const boq = d.boq || [], hasBoq = boq.length > 0, mine = {}; (o && o.lines || []).forEach(l => mine[l.boq_id] = l.qty);
-  const lineField = {type: 'custom', name: 'lines', render: () => `<div class="form-section">Khối lượng đặt hàng<small>Chọn hạng mục trong bảng đơn giá của hợp đồng và ghi khối lượng của đơn này. Đơn giá theo hợp đồng.</small></div>
+  const lineField = {type: 'custom', name: 'lines', render: () => `<div class="form-section">Khối lượng đặt hàng<small>Chọn hạng mục trong bảng đơn giá của hợp đồng và ghi khối lượng của đơn này. Đơn giá theo hợp đồng – đã gồm phụ lục điều chỉnh mới nhất.</small></div>
       <div class="table-wrap boq-tbl"><table><thead><tr><th>Hạng mục</th><th class="num">KL HĐ (dự kiến)</th><th class="num">Đơn giá</th><th class="num">KL đặt hàng</th><th class="num">Thành tiền</th></tr></thead>
       <tbody>${boq.map((b, i) => `<tr data-i="${i}"><td>${esc(b.item_name)}<div class="sub"><span class="code">${esc(b.item_code || '')}</span> · ${esc(b.unit)}</div></td>
         <td class="num">${Q(b.contract_qty)}</td><td class="num">${nf0.format(b.unit_price)}</td><td class="num">${qtyInput('qty', mine[b.boq_id] || '')}</td><td class="num" data-v></td></tr>`).join('')}</tbody></table></div>`,
@@ -3398,41 +3400,49 @@ function appendixValueFields(now, ex, vt) {
         if (e.target.name === 'vat_after') F.vat_after.dataset.manual = '1';
         if (e.target.name === 'value_after_excl_vat' && !F.vat_after.dataset.manual) setMoney(F.vat_after, Math.round(vt + (parseMoney(F.value_after_excl_vat.value) - ex) * now.vatRate / 100)); }, true)}];
 }
-function appendixCalc(now, o, base) {
+// Bảng hạng mục sau điều chỉnh trong form phụ lục (lập / sửa). Theo dõi tổng để cảnh báo "đổi giá trị mà chưa đổi đơn giá".
+function appendixBoq(now, contractId, hint) {
+  const boq = now.d ? now.d.boq || [] : [], cc = now.cc;
+  const sig = r => [r.boq_id || '', N(r.contract_qty), N(r.unit_price), String(r.item_name || ''), String(r.unit || ''), String(r.material_code || '')].join('|');
+  const st = {boq, before: boq.map(sig).join('#'), tot0: boq.reduce((t, b) => t + N(b.line_value), 0), tot: null, sig};
+  st.tot = st.tot0;
+  st.fields = boq.length ? [{type:'section', label:'Bảng hạng mục sau điều chỉnh', hint},
+    boqField({project: () => cc.project_id, contractId, lines: boq, material: materialType(cc.contract_type), onTotal: t => { st.tot = t; }})] : [];
+  // exBase: giá trị HĐ khi chưa có phụ lục này (sửa phụ lục) – phụ lục làm đổi giá trị mà bảng hạng mục giữ nguyên thì cảnh báo.
+  st.warn = (o, exBase) => boq.length && Math.abs(N(o.value_after_excl_vat) - (exBase == null ? now.ex0 : exBase)) >= 1 && Math.abs(st.tot - st.tot0) < 1 && Math.abs(st.tot - N(o.value_after_excl_vat)) >= 1
+    ? [['⚠ Giá trị HĐ đổi nhưng bảng hạng mục chưa đổi: đơn đặt hàng / nghiệm thu vẫn theo đơn giá cũ ' + nf0.format(N(boq[0].unit_price)) + (boq.length > 1 ? '…' : '') + ' – sửa đơn giá / khối lượng ở bảng bên dưới', '', 'warn']] : [];
+  // Gắn bảng vào dữ liệu gửi đi (chỉ khi có thay đổi); giữ nguyên giá trị HĐ mà đổi bảng → giá trị tự theo chênh lệch của bảng.
+  // b: giá trị khi chưa có phụ lục này (sửa phụ lục) – chỉ tự điều chỉnh khi phụ lục chưa làm đổi giá trị.
+  st.apply = (o, b) => { if (!boq.length) return; const rows = o.boq || []; delete o.boq;
+    if (rows.map(sig).join('#') === st.before) return;
+    o.boq_rows = rows; const ex = b ? b.ex : now.ex0, vt = b ? b.vat : now.vat0;
+    if (N(o.value_after_excl_vat) === ex) { const dx = rows.reduce((t, r) => t + Math.round(N(r.contract_qty) * N(r.unit_price)), 0) - st.tot0;
+      o.value_after_excl_vat = ex + dx; if (N(o.vat_after) === vt) o.vat_after = Math.round(vt + dx * now.vatRate / 100); } };
+  return st;
+}
+function appendixCalc(now, o, base, extra) {
   const ex1 = N(o.value_after_excl_vat), vt1 = N(o.vat_after), b = base || {ex: now.ex0, vat: now.vat0}, sg = v => (v > 0 ? '+' : v < 0 ? '−' : '') + money(Math.abs(v));
   return lineCalc([['Giá trị HĐ trước VAT hiện tại', money(b.ex)], ['VAT hiện tại', money(b.vat)], ['Gồm VAT hiện tại', money(b.ex + b.vat)],
     ['Sau điều chỉnh – trước VAT', money(ex1)], ['Sau điều chỉnh – VAT', money(vt1)],
-    ['Chênh lệch trước VAT', sg(ex1 - b.ex)], ['Chênh lệch VAT', sg(vt1 - b.vat)], ['Sau điều chỉnh – gồm VAT (' + sg(ex1 + vt1 - b.ex - b.vat) + ')', money(ex1 + vt1), 'total']]);
+    ['Chênh lệch trước VAT', sg(ex1 - b.ex)], ['Chênh lệch VAT', sg(vt1 - b.vat)], ['Sau điều chỉnh – gồm VAT (' + sg(ex1 + vt1 - b.ex - b.vat) + ')', money(ex1 + vt1), 'total']].concat(extra || []));
 }
 function newAppendix(contractId) {
   const now = appendixNow(contractId), {c, d} = now;
-  const boq = d ? d.boq || [] : [];
-  const boqTot = boq.reduce((t, b) => t + N(b.line_value), 0);
-  const sig = r => [r.boq_id || '', N(r.contract_qty), N(r.unit_price), String(r.item_name || ''), String(r.unit || ''), String(r.material_code || '')].join('|');
-  const before = boq.map(sig).join('#');
-  openForm({title: 'Thêm phụ lục – ' + (c ? c.contract_code : ''), submit: 'Lưu phụ lục', wide: boq.length ? 1 : 0,
+  const bq = appendixBoq(now, contractId, 'Nhập khối lượng / đơn giá SAU điều chỉnh, thêm hoặc bỏ hạng mục – đơn đặt hàng, nghiệm thu lập sau dùng đơn giá này. Không sửa gì thì phụ lục chỉ điều chỉnh giá trị. Đổi bảng mà giữ nguyên giá trị HĐ thì giá trị tự lấy theo tổng chênh của bảng.');
+  openForm({title: 'Thêm phụ lục – ' + (c ? c.contract_code : ''), submit: 'Lưu phụ lục', wide: bq.boq.length ? 1 : 0,
     intro: 'Nhập <b>giá trị và VAT sau điều chỉnh</b> theo phụ lục – hệ thống tự tính phần chênh. Phụ lục <b>có hiệu lực ngay</b> từ ngày ký (không cần duyệt): '
-      + 'các đợt nghiệm thu, đơn đặt hàng, thanh toán lập sau dùng giá trị / khối lượng / đơn giá mới; đợt đã lập trước giữ nguyên giá cũ.',
+      + 'các đợt nghiệm thu, đơn đặt hàng, thanh toán lập sau dùng giá trị / khối lượng / đơn giá mới; đợt đã lập trước giữ nguyên giá cũ.'
+      + (bq.boq.length ? ' <b>Đổi đơn giá</b>: sửa ở bảng hạng mục bên dưới (giá trị HĐ đổi nhưng không sửa bảng thì đơn giá đặt hàng / nghiệm thu không đổi).' : ''),
     fields: [
       {name:'appendix_code', label:'Số phụ lục', required:1}, {name:'appendix_date', label:'Ngày ký', type:'date', value:today(), required:1},
       ...appendixValueFields(now, now.ex0, now.vat0),
       {name:'reason', label:'Nội dung / lý do điều chỉnh', type:'textarea', full:1, required:1}, {name:'document_url', label:'Link văn bản (Drive)', full:1},
       {name:'signed_file', label:'Bản phụ lục đã ký (PDF, nếu có – tối đa ' + MAX_PDF_MB + ' MB)', type:'file', full:1},
-      ...(boq.length ? [{type:'section', label:'Bảng hạng mục sau điều chỉnh', hint:'Nhập khối lượng / đơn giá SAU điều chỉnh, thêm hoặc bỏ hạng mục. Không sửa gì thì phụ lục chỉ điều chỉnh giá trị. Đổi bảng mà giữ nguyên giá trị HĐ thì giá trị tự lấy theo tổng chênh của bảng.'},
-        boqField({project: () => c ? c.project_id : (d.contract || {}).project_id, contractId: contractId, lines: boq, material: materialType((c || d.contract || {}).contract_type)})] : [])
+      ...bq.fields
     ],
-    calc: o => (c || d) ? appendixCalc(now, o) : '',
+    calc: o => (c || d) ? appendixCalc(now, o, null, bq.warn(o)) : '',
     onSubmit: async o => {
-      o.contract_id = contractId;
-      if (boq.length) {
-        const rows = o.boq || []; delete o.boq;
-        if (rows.map(sig).join('#') !== before) {
-          o.boq_rows = rows;
-          // Giữ nguyên giá trị HĐ mà đổi bảng: giá trị sau điều chỉnh = hiện tại + chênh của bảng hạng mục.
-          if (N(o.value_after_excl_vat) === now.ex0) { const dx = rows.reduce((t, r) => t + Math.round(N(r.contract_qty) * N(r.unit_price)), 0) - boqTot;
-            o.value_after_excl_vat = now.ex0 + dx; if (N(o.vat_after) === now.vat0) o.vat_after = Math.round(now.vat0 + dx * now.vatRate / 100); }
-        }
-      }
+      o.contract_id = contractId; bq.apply(o);
       const file = o.signed_file; delete o.signed_file;
       const r = await callApi('createAppendix', o); S.ui.contract = {tab: 'appendix', id: contractId};
       if (file) { try { await callApi('uploadSignedFile', {entity_type: 'CONTRACT_APPENDIX', entity_id: r.appendix_id, file}); }
