@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-build="9de4483b7a" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="vi" data-build="b3d82389fc" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Contract Pro</title>
 <meta name="theme-color" content="#efeee7">
@@ -892,7 +892,7 @@ input.f.ro{background:var(--surface-3);color:var(--text-2)}
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts"></div>
 <script>
-window.CMP_BUILD = "9de4483b7a";
+window.CMP_BUILD = "b3d82389fc";
 window.CMP_API_URL = "https://script.google.com/macros/s/AKfycbzIXM_b0CbZELvNOamNOFe6tr680EO6qqebVB4QXlrVix1IrsRdfrxKp_sfOFSerFnB0g/exec";
 window.google = { script: { get run() {
   let ok = function () {}, fail = function () {};
@@ -1787,7 +1787,7 @@ PAGES.contract = async function (id) {
   S.curContract = d.contract; S.curContractDetail = d; // dùng cho nút Sửa hợp đồng / Sửa hạng mục
   const c = d.contract, ui = S.ui.contract || (S.ui.contract = {tab: 'overview'});
   if (ui.id !== id) { ui.id = id; ui.tab = 'overview'; }
-  const paid = d.transactions.reduce((s, x) => s + N(x.amount_paid), 0);
+  const paid = d.transactions.reduce((s, x) => s + N(x.amount_paid), 0) + N(d.advance && d.advance.opening); // + tạm ứng số dư đầu kỳ
   const approvedReq = d.payment_requests.filter(x => ['APPROVED','PART_PAID','PAID'].includes(x.status)).reduce((s, x) => s + N(x.approved_amount !== '' ? x.approved_amount : x.net_payable), 0);
   const cv = N(c.contract_value), acc = N(c.accepted_value);
   // Phân đoạn trên giá trị HĐ (trước VAT, xấp xỉ): đã chi / đã nghiệm thu chưa chi / còn lại
