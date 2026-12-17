@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-build="24c0c1ae74" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="vi" data-build="3544f708c4" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Contract Pro</title>
 <meta name="theme-color" content="#efeee7">
@@ -892,7 +892,7 @@ input.f.ro{background:var(--surface-3);color:var(--text-2)}
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts"></div>
 <script>
-window.CMP_BUILD = "24c0c1ae74";
+window.CMP_BUILD = "3544f708c4";
 window.CMP_API_URL = "https://script.google.com/macros/s/AKfycbzIXM_b0CbZELvNOamNOFe6tr680EO6qqebVB4QXlrVix1IrsRdfrxKp_sfOFSerFnB0g/exec";
 window.google = { script: { get run() {
   let ok = function () {}, fail = function () {};
@@ -1588,7 +1588,7 @@ PAGES.dashboard = function () {
     <div class="card" style="margin-bottom:12px"><div class="card-head"><h2>Phải trả (HĐ đầu ra)</h2><small>${d.contract_count} HĐ</small></div>
       <div class="m-bars"><div class="big">${moneyShort(d.contract_value)} <small>giá trị HĐ gồm VAT</small></div>
         ${mBar('Đã nghiệm thu', accPct, '')}${mBar('Đã chi / nghiệm thu', paidPct, 'c2', 1)}${mBar('Còn phải trả', outPct, 'c3')}${mBar('Quá hạn chi', odPct, 'c4', 1)}</div></div>
-    ${N((d.receivable || {}).contract_count) ? `<div class="card" style="margin-bottom:12px" onclick="go('receivables')"><div class="card-head"><h2>Phải thu (HĐ đầu vào)</h2><small>${d.receivable.contract_count} HĐ</small></div>
+    ${N((d.receivable || {}).contract_count) ? `<div class="card" style="margin-bottom:12px" onclick="goDebt('IN')"><div class="card-head"><h2>Phải thu (HĐ đầu vào)</h2><small>${d.receivable.contract_count} HĐ</small></div>
       <div class="m-bars"><div class="big">${moneyShort(d.receivable.outstanding)} <small>còn phải thu</small></div>
         ${mBar('Đã thu / nghiệm thu', pct(d.receivable.received, d.receivable.accepted_value), 'c2')}${mBar('Quá hạn thu', pct(d.receivable.overdue_amount, d.receivable.outstanding), 'c4', 1)}</div></div>` : ''}
     ${appr.slice(0, 3).map(a => `<div class="m-review" onclick="go('approvals')"><span>Duyệt</span><div><small>${esc(ENTITY[a.entity_type] || a.entity_type)} · ${esc(a.contract_code || '')} · ${moneyShort(a.amount)}</small><b>${esc(a.entity_code)}</b></div></div>`).join('')}
@@ -1639,9 +1639,9 @@ function recvBlock(d) {
   const net = N(d.net_cash);
   return `<div class="sec-label">Phải thu · HĐ đầu vào (CĐT / Tổng thầu)</div>
   <div class="grid kpis recv">
-    <div class="card kpi"><div class="lbl">Giá trị HĐ đầu vào<button class="go" onclick="go('receivables')" aria-label="Công nợ phải thu">${icon('upr')}</button></div><div class="val">${M(r.contract_value)}</div><div class="sub"><b>${nf0.format(r.contract_count)}</b> hợp đồng · gồm VAT · đã nghiệm thu ${moneyShort(r.accepted_value)}</div></div>
+    <div class="card kpi"><div class="lbl">Giá trị HĐ đầu vào<button class="go" onclick="goDebt('IN')" aria-label="Công nợ phải thu">${icon('upr')}</button></div><div class="val">${M(r.contract_value)}</div><div class="sub"><b>${nf0.format(r.contract_count)}</b> hợp đồng · gồm VAT · đã nghiệm thu ${moneyShort(r.accepted_value)}</div></div>
     <div class="card kpi"><div class="lbl">Đã thu</div><div class="val">${M(r.received)}</div><div class="sub"><b>${nf1.format(pct(r.received, r.accepted_value))}%</b> giá trị nghiệm thu</div></div>
-    <div class="card kpi"><div class="lbl">Còn phải thu<button class="go" onclick="go('receivables')" aria-label="Công nợ phải thu">${icon('upr')}</button></div><div class="val">${M(r.outstanding)}</div><div class="sub">${N(r.overdue_count) ? `<b class="bad">${moneyShort(r.overdue_amount)} quá hạn</b> · ${r.overdue_count} đề nghị` : 'Không có khoản quá hạn'}${N(r.unbilled) ? ` · ${moneyShort(r.unbilled)} chưa đề nghị thu` : ''}</div></div>
+    <div class="card kpi"><div class="lbl">Còn phải thu<button class="go" onclick="goDebt('IN')" aria-label="Công nợ phải thu">${icon('upr')}</button></div><div class="val">${M(r.outstanding)}</div><div class="sub">${N(r.overdue_count) ? `<b class="bad">${moneyShort(r.overdue_amount)} quá hạn</b> · ${r.overdue_count} đề nghị` : 'Không có khoản quá hạn'}${N(r.unbilled) ? ` · ${moneyShort(r.unbilled)} chưa đề nghị thu` : ''}</div></div>
     <div class="card kpi net ${net < 0 ? 'neg' : ''}"><div class="lbl">Dòng tiền thuần</div><div class="val">${net < 0 ? '−' : ''}${M(Math.abs(net))}</div><div class="sub">Đã thu ${moneyShort(r.received)} − đã chi ${moneyShort(d.paid_value)}</div></div>
   </div>`;
 }
@@ -4830,15 +4830,17 @@ function editSchedule() {
 // Tab con của BC Công nợ: Tổng hợp (theo đề nghị, tuổi nợ) / Chi tiết theo hợp đồng.
 const debtTabs = (dui) => `<div class="seg" id="debtView" style="margin-bottom:14px">${[['summary', 'Tổng hợp công nợ'], ['contracts', 'Chi tiết theo hợp đồng']]
   .map(x => `<button data-v="${x[0]}" class="${(dui.view || 'summary') === x[0] ? 'on' : ''}">${x[1]}</button>`).join('')}</div>`;
+// Mở BC Công nợ ở đúng loại (Phải trả / Phải thu) – mặc định Phải trả.
+function goDebt(dir) { (S.ui.debt || (S.ui.debt = {})).dir = dir; go('receivables'); }
 const bindDebtTabs = dui => qsa('#debtView button').forEach(b => b.onclick = () => { if ((dui.view || 'summary') === b.dataset.v) return; dui.view = b.dataset.v; PAGES.receivables(); });
 PAGES.receivables = async function () {
-  const dui = S.ui.debt || (S.ui.debt = {dir: 'IN'}), IN = dui.dir !== 'OUT', v = IN ? 'thu' : 'trả', vc = IN ? 'thu' : 'chi';
+  const dui = S.ui.debt || (S.ui.debt = {dir: 'OUT'}), IN = dui.dir === 'IN', v = IN ? 'thu' : 'trả', vc = IN ? 'thu' : 'chi';
   if (dui.view === 'contracts') return debtContractsPage(dui);
   loading();
   const seq = NAV_SEQ;
   const d = await callApiFast('receivables', {direction: IN ? 'IN' : 'OUT'});
   if (navStale(seq)) return;
-  const sw = `<div class="debt-sw" role="tablist" aria-label="Loại công nợ"><button role="tab" aria-selected="${IN}" class="${IN ? 'on' : ''}" data-d="IN">Phải thu</button><button role="tab" aria-selected="${!IN}" class="${IN ? '' : 'on'}" data-d="OUT">Phải trả</button><i aria-hidden="true"></i></div>`;
+  const sw = `<div class="debt-sw" role="tablist" aria-label="Loại công nợ"><button role="tab" aria-selected="${!IN}" class="${IN ? '' : 'on'}" data-d="OUT">Phải trả</button><button role="tab" aria-selected="${IN}" class="${IN ? 'on' : ''}" data-d="IN">Phải thu</button><i aria-hidden="true"></i></div>`;
   const sm = d.summary, tot = Math.max(1, N(sm.outstanding));
   const BC = {current: 'b0', d1_30: 'b1', d31_60: 'b2', d61_90: 'b3', d90: 'b4'};
   const li = x => lateInterest(Object.assign({contract_id: x.contract_id, due_date: x.due_date, status: x.status, approved_amount: x.approved_amount, net_payable: x.net_payable}), x.received);
@@ -4854,7 +4856,7 @@ PAGES.receivables = async function () {
       <div class="card kpi"><div class="lbl">Đã ${vc}</div><div class="val">${M(sm.received)}</div><div class="sub">${nf1.format(pct(sm.received, sm.accepted_value))}% giá trị đã nghiệm thu</div></div>
     </div>
     <div class="card" style="margin-top:14px"><div class="card-head"><div><h2>Tuổi nợ phải ${v}</h2><small>Phân theo số ngày quá hạn thanh toán</small></div></div>
-      <div class="card-body"><div class="aging-bar" role="img" aria-label="Tuổi nợ phải thu">${d.buckets.map(b => N(sm.aging[b[0]]) > 0 ? `<i class="${BC[b[0]]}" style="flex:${N(sm.aging[b[0]])}" title="${esc(b[1])}: ${esc(money(sm.aging[b[0]]))}"></i>` : '').join('') || '<i class="b0" style="flex:1;opacity:.3"></i>'}</div>
+      <div class="card-body"><div class="aging-bar" role="img" aria-label="Tuổi nợ phải ${v}">${d.buckets.map(b => N(sm.aging[b[0]]) > 0 ? `<i class="${BC[b[0]]}" style="flex:${N(sm.aging[b[0]])}" title="${esc(b[1])}: ${esc(money(sm.aging[b[0]]))}"></i>` : '').join('') || '<i class="b0" style="flex:1;opacity:.3"></i>'}</div>
         <div class="aging-legend">${d.buckets.map(b => `<div><i class="${BC[b[0]]}"></i>${esc(b[1])}<b>${M(sm.aging[b[0]])}</b><span class="muted small">${nf1.format(N(sm.aging[b[0]]) / tot * 100)}%</span></div>`).join('')}</div></div></div>
     <div class="card" style="margin-top:14px"><div class="card-head"><div><h2>Đề nghị ${IN ? 'thu' : 'thanh toán'} chưa ${vc} đủ</h2><small>Quá hạn lâu nhất trước · lãi chậm trả tạm tính theo điều khoản HĐ</small></div></div>
       ${table([
@@ -4887,12 +4889,12 @@ PAGES.receivables = async function () {
 const CT_STATE = {ACTIVE: ['Đang thực hiện', 'ok'], COMPLETED: ['Hoàn thành', 'info'], CLOSED: ['Đã thanh lý', 'neu'], TERMINATED: ['Chấm dứt', 'bad']};
 const DEBT_STATE = {OVERDUE: ['Quá hạn', 'bad'], DUE_SOON: ['Sắp đến hạn', 'warn'], OPEN: ['Đang theo dõi', 'vio'], SETTLED: ['Đã thanh toán đủ', 'ok'], NONE: ['Chưa phát sinh', 'neu']};
 async function debtContractsPage(dui) {
-  const IN = dui.dir !== 'OUT', v = IN ? 'thu' : 'trả', vc = IN ? 'thu' : 'trả';
+  const IN = dui.dir === 'IN', v = IN ? 'thu' : 'trả', vc = IN ? 'thu' : 'trả';
   const f = dui.cf || (dui.cf = {q: '', st: '', overdue: false});
   loading(); const seq = NAV_SEQ;
   let d; try { d = await callApiFast('debtContracts', {direction: IN ? 'IN' : 'OUT'}); } catch (e) { qs('#content').innerHTML = `<div class="card"><div class="empty">${icon('alert')}${esc(e.message)}</div></div>`; return; }
   if (navStale(seq)) return;
-  const sw = `<div class="debt-sw" role="tablist" aria-label="Loại công nợ"><button role="tab" aria-selected="${IN}" class="${IN ? 'on' : ''}" data-d="IN">Phải thu</button><button role="tab" aria-selected="${!IN}" class="${!IN ? 'on' : ''}" data-d="OUT">Phải trả</button><i aria-hidden="true"></i></div>`;
+  const sw = `<div class="debt-sw" role="tablist" aria-label="Loại công nợ"><button role="tab" aria-selected="${!IN}" class="${!IN ? 'on' : ''}" data-d="OUT">Phải trả</button><button role="tab" aria-selected="${IN}" class="${IN ? 'on' : ''}" data-d="IN">Phải thu</button><i aria-hidden="true"></i></div>`;
   qs('#content').innerHTML = `<div class="page-head"><div><h1>BC Công nợ – chi tiết theo hợp đồng</h1><p>${IN ? '<b>Phải thu</b> – HĐ đầu vào (khách hàng / CĐT / Tổng thầu trả cho mình)' : '<b>Phải trả</b> – HĐ đầu ra (mình trả NCC / thầu phụ)'}. Hợp đồng đang thực hiện lên đầu; bấm một dòng để xem chi tiết hợp đồng. Số liệu tính đến ${fdate(d.as_of)}.</p></div>
       <div class="actions">${sw}</div></div>
     ${debtTabs(dui)}
