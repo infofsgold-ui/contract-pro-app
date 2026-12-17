@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-build="ae0310201e" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="vi" data-build="fa251190ed" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Contract Pro</title>
 <meta name="theme-color" content="#efeee7">
@@ -393,6 +393,11 @@ table.matrix tr.grp td{background:var(--surface-2);font-size:11px;text-transform
 .pr-doc .up{text-transform:uppercase}
 .pr-head{display:flex;justify-content:space-between;gap:20px;font-size:13.5px}
 .pr-no{white-space:nowrap}
+.pr-lh{margin:-14px -20px 6px}.pr-lh img{display:block;width:100%;height:auto}
+.pr-head-lh{justify-content:flex-end;margin-top:2px}
+.lh-box .lh-prev{border:1px dashed var(--line-2);border-radius:12px;padding:10px;background:#fff;min-height:44px;display:flex;align-items:center}
+.lh-box .lh-prev img{display:block;max-width:100%;height:auto}
+.lh-box .lh-prev .muted{color:#666}
 .pr-title{text-align:center;font-size:21px;margin:22px 0 2px;letter-spacing:.5px}
 .pr-date{text-align:center;margin-bottom:14px}
 .pr-to{text-align:center;margin-bottom:14px}
@@ -885,7 +890,7 @@ input.f.ro{background:var(--surface-3);color:var(--text-2)}
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts"></div>
 <script>
-window.CMP_BUILD = "ae0310201e";
+window.CMP_BUILD = "fa251190ed";
 window.CMP_API_URL = "https://script.google.com/macros/s/AKfycbzIXM_b0CbZELvNOamNOFe6tr680EO6qqebVB4QXlrVix1IrsRdfrxKp_sfOFSerFnB0g/exec";
 window.google = { script: { get run() {
   let ok = function () {}, fail = function () {};
@@ -2203,7 +2208,9 @@ const CATS = {
       {name:'director_title', label:'Chức danh người duyệt', type:'select', value: r.director_title || 'Tổng giám đốc', options:[['Tổng giám đốc','Tổng giám đốc'],['Giám đốc','Giám đốc'],['Phó Tổng giám đốc','Phó Tổng giám đốc'],['Phó Giám đốc','Phó Giám đốc']]},
       {name:'director_name', label:'Họ tên Giám đốc / Tổng giám đốc', value:r.director_name},
       {name:'chief_accountant_name', label:'Họ tên Kế toán trưởng', value:r.chief_accountant_name},
-      {name:'department_head_name', label:'Họ tên Trưởng bộ phận', value:r.department_head_name}
+      {name:'department_head_name', label:'Họ tên Trưởng bộ phận', value:r.department_head_name},
+      {type:'section', label:'Letterhead (tiêu đề thư)', hint:'Ảnh ngang in ở đầu Giấy đề nghị thanh toán thay cho tên / địa chỉ / MST pháp nhân. PNG / JPG / WebP, tối đa ' + LH_MAX_KB + ' KB; nên rộng 1.200–2.500 px, nền trắng.'},
+      letterheadField(r)
     ]
   },
   DM_PROJECT: {
@@ -2363,6 +2370,26 @@ PAGES.catalog = function (table) {
   qsa('#ks button').forEach(b => b.onclick = () => { ui.status = b.dataset.s; qsa('#ks button').forEach(x => x.classList.toggle('on', x === b)); draw(); });
   draw();
 };
+// Ô tải letterhead của pháp nhân: xem trước ảnh hiện có, chọn ảnh mới hoặc gỡ. Lưu sau khi lưu pháp nhân (saveCompanyLetterhead).
+const LH_MAX_KB = 600;
+function letterheadField(r) {
+  const st = {file: null, remove: false};
+  const empty = '<span class="muted small">Chưa có letterhead – Giấy đề nghị in tên, địa chỉ, MST pháp nhân như hiện nay.</span>';
+  return {type: 'custom', name: '_letterhead',
+    render: () => `<div class="lh-box"><div class="lh-prev" id="lhPrev">${r.letterhead_ver ? '<span class="muted small">Đang tải letterhead…</span>' : empty}</div>
+      <div class="actions" style="margin-top:8px"><label class="btn sm ghost">${icon('image')} ${r.letterhead_ver ? 'Đổi letterhead' : 'Tải letterhead'}<input type="file" id="lhFile" accept="image/png,image/jpeg,image/webp" hidden></label>
+      <button type="button" class="btn sm ghost" id="lhDel" ${r.letterhead_ver ? '' : 'hidden'}>${icon('x')} Gỡ letterhead</button></div></div>`,
+    init: form => {
+      const prev = qs('#lhPrev', form), del = qs('#lhDel', form), show = src => { prev.innerHTML = src ? `<img src="${esc(src)}" alt="Letterhead">` : empty; };
+      if (r.letterhead_ver) callApi('companyLetterhead', {company_id: r.company_id}).then(x => { if (!st.file && !st.remove) show(x.letterhead); }).catch(() => show(''));
+      qs('#lhFile', form).onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+        if (!/^image\/(png|jpeg|webp)$/.test(f.type)) return toast('Letterhead phải là ảnh PNG, JPG hoặc WebP.', true);
+        if (f.size > LH_MAX_KB * 1024) return toast(`Ảnh ${fsize(f.size)} vượt quá ${LH_MAX_KB} KB. Hãy thu nhỏ / nén ảnh rồi chọn lại.`, true);
+        const rd = new FileReader(); rd.onload = () => { st.file = {name: f.name, data: String(rd.result).split(',')[1]}; st.remove = false; show(rd.result); del.hidden = false; }; rd.readAsDataURL(f); };
+      del.onclick = () => { st.file = null; st.remove = !!r.letterhead_ver; show(''); del.hidden = true; };
+    },
+    collect: async () => st.file ? {file: st.file} : st.remove ? {remove: true} : null};
+}
 function editCatalog(table, rec) {
   const cfg = CATS[table], meta = S.boot.catalog[table] || {statuses: ['ACTIVE','INACTIVE']};
   const r = Object.assign({}, rec || {}); if (rec) r._existing = true;
@@ -2372,7 +2399,9 @@ function editCatalog(table, rec) {
     intro: rec && cfg.usage(rec) ? `Đang được dùng trong <b>${cfg.usage(rec)}</b> hợp đồng. Thay đổi tên sẽ hiển thị ở mọi hợp đồng liên quan.` : '',
     onSubmit: async o => {
       if (rec) o[cfg.key] = rec[cfg.key]; else o._mode = 'create';
+      const lh = o._letterhead; delete o._letterhead;
       const saved = await callApi('saveCatalog', {table, record: o});
+      if (lh) await callApi('saveCompanyLetterhead', Object.assign({company_id: saved[cfg.key] || o[cfg.key]}, lh));
       await refresh((rec ? 'Đã cập nhật ' : 'Đã thêm ') + (saved[cfg.name] || saved[cfg.code]) + '.');
     }});
 }
@@ -5168,12 +5197,17 @@ PAGES.paymentPrint = async function (id) {
     <span class="muted small">Khổ A4 dọc. Người ký lấy từ danh mục Pháp nhân ký.</span><button class="btn" onclick="window.print()">${icon('file')} In / Lưu PDF</button></div>
     <div class="pr-doc">${paymentDocHtml(d)}</div>`;
 };
+// Đầu Giấy đề nghị: pháp nhân có letterhead → in ảnh letterhead (rộng hết trang) + số đề nghị; chưa có → tên / địa chỉ / MST như cũ.
+function prHead(d, co, r) {
+  if (d.letterhead) return `<div class="pr-lh"><img src="${esc(d.letterhead)}" alt="${esc(co.company_name || '')}"></div><div class="pr-head pr-head-lh"><div></div><div class="pr-no">Số: <b>${esc(r.request_code)}</b></div></div>`;
+  return `<div class="pr-head"><div><b class="up">${esc(co.company_name)}</b>${co.address ? `<div>${esc(co.address)}</div>` : ''}${co.tax_code ? `<div>MST: ${esc(co.tax_code)}</div>` : ''}</div>
+    <div class="pr-no">Số: <b>${esc(r.request_code)}</b></div></div>`;
+}
 // Giấy đề nghị thanh toán GỬI CĐT / Tổng thầu (HĐ đầu vào): pháp nhân mình là bên đề nghị và nhận tiền.
 function receiptDocHtml(d, x) {
   const r = d.request, co = d.company, ct = d.contract, sp = d.supplier, accs = d.acceptances || [];
   return `${x.notApproved ? `<div class="pr-wm">${r.status === 'REJECTED' ? 'ĐÃ BỊ TỪ CHỐI' : 'CHƯA ĐƯỢC DUYỆT'}</div>` : ''}
-  <div class="pr-head"><div><b class="up">${esc(co.company_name)}</b>${co.address ? `<div>${esc(co.address)}</div>` : ''}${co.tax_code ? `<div>MST: ${esc(co.tax_code)}</div>` : ''}</div>
-    <div class="pr-no">Số: <b>${esc(r.request_code)}</b></div></div>
+  ${prHead(d, co, r)}
   <h2 class="pr-title">${r.request_type === 'ADVANCE' ? 'GIẤY ĐỀ NGHỊ TẠM ỨNG' : 'GIẤY ĐỀ NGHỊ THANH TOÁN'}</h2>
   <div class="pr-date"><i>Ngày ${x.dt[2]} tháng ${x.dt[1]} năm ${x.dt[0]}</i></div>
   <div class="pr-to">Kính gửi: <b>${esc(sp.supplier_name)}</b></div>
@@ -5219,8 +5253,7 @@ function paymentDocHtml(d) {
   const notApproved = ['DRAFT','PENDING','REJECTED'].includes(r.status);
   if (isIn(d.direction)) return receiptDocHtml(d, {V, dt, net, paid, desc, deduct, ck, row, inv, sumEx, sumVat, sumAll, notApproved});
   return `${notApproved ? `<div class="pr-wm">${r.status === 'REJECTED' ? 'ĐÃ BỊ TỪ CHỐI' : 'CHƯA ĐƯỢC DUYỆT'}</div>` : ''}
-  <div class="pr-head"><div><b class="up">${esc(co.company_name)}</b>${co.address ? `<div>${esc(co.address)}</div>` : ''}${co.tax_code ? `<div>MST: ${esc(co.tax_code)}</div>` : ''}</div>
-    <div class="pr-no">Số: <b>${esc(r.request_code)}</b></div></div>
+  ${prHead(d, co, r)}
   <h2 class="pr-title">${r.request_type === 'ADVANCE' ? 'GIẤY ĐỀ NGHỊ TẠM ỨNG' : 'GIẤY ĐỀ NGHỊ THANH TOÁN'}</h2>
   <div class="pr-date"><i>Ngày ${dt[2]} tháng ${dt[1]} năm ${dt[0]}</i></div>
   <div class="pr-to">Kính gửi: <b>${esc(co.director_title)} ${esc(co.company_name)}</b></div>
