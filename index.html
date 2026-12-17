@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-build="e3ca33f24d" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="vi" data-build="ac01cb3e37" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Contract Pro</title>
 <meta name="theme-color" content="#efeee7">
@@ -880,7 +880,7 @@ input.f.ro{background:var(--surface-3);color:var(--text-2)}
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts"></div>
 <script>
-window.CMP_BUILD = "e3ca33f24d";
+window.CMP_BUILD = "ac01cb3e37";
 window.CMP_API_URL = "https://script.google.com/macros/s/AKfycbzIXM_b0CbZELvNOamNOFe6tr680EO6qqebVB4QXlrVix1IrsRdfrxKp_sfOFSerFnB0g/exec";
 window.google = { script: { get run() {
   let ok = function () {}, fail = function () {};
@@ -3134,7 +3134,7 @@ function newContract(rec) {
       {name:'contract_code', label:'Số / mã hợp đồng', required:1},
       {name:'contract_type', label:'Loại hợp đồng', type:'select', required:1, options:(S.boot.lookups.contractTypes || []).filter(t => keep(t.status, t.type_code, rec && rec.contract_type)).map(t => [t.type_code, t.type_name]), value:'CONSTRUCTION'},
       {name:'price_form', label:'Hình thức hợp đồng', type:'select', required:1, value:'FIXED', full:1,
-        options:[['FIXED', 'Cố định – KL, đơn giá không đổi; thay đổi bắt buộc qua phụ lục'], ['ESTIMATED', 'Tạm tính – KL / đơn giá tăng giảm, chốt khi nghiệm thu, bàn giao'], ['FRAMEWORK', 'Nguyên tắc – thực hiện theo đơn đặt hàng từng giai đoạn (2 bên ký trước)']],
+        options:[['FIXED', 'Cố định – KL, đơn giá không đổi; thay đổi bắt buộc qua phụ lục'], ['ESTIMATED', 'Tạm tính – KL / đơn giá tăng giảm, chốt khi nghiệm thu, bàn giao'], ['FRAMEWORK', 'Nguyên tắc – theo bảng đơn giá, khối lượng thực tế; đơn đặt hàng từng giai đoạn (tùy chọn)']],
         hint:'Quyết định cách nghiệm thu với NCC. Không đổi được sau khi đã có nghiệm thu.'},
       {name:'contract_direction', label:'Loại dòng tiền', type:'select', required:1, value:'OUT', options:Object.entries(S.boot.contractDirections || {OUT:'Đầu ra', IN:'Đầu vào'}), hint:'Đầu ra: pháp nhân ký với thầu phụ / NCC (chi tiền). Đầu vào: ký với Tổng thầu / CĐT (thu tiền).'},
       {name:'cost_category', label:'Hạng mục chi phí', type:'select', options:(S.boot.lookups.costCategories || []).filter(c => c.status === 'ACTIVE').map(c => [c.category_code, (c.report_section || 'B') + ' · ' + c.category_name]), hint:'Nhóm trong báo cáo dòng tiền đầu ra: B – Chi phí đầu tư xây dựng, C – Marketing, D – Bán hàng'},
@@ -3366,7 +3366,7 @@ function ordersView(d, c, id, canEdit) {
   S.curOrders = d.orders || [];
   const hasBoq = (d.boq || []).length > 0;
   const pf = priceFormOfC(c);
-  const head = `<div class="card-note" style="margin-bottom:10px">${pf === 'FRAMEWORK' ? 'Hợp đồng <b>nguyên tắc</b>: thực hiện theo từng <b>đơn đặt hàng</b> (bắt buộc).'
+  const head = `<div class="card-note" style="margin-bottom:10px">${pf === 'FRAMEWORK' ? 'Hợp đồng <b>nguyên tắc</b>: đơn đặt hàng <b>tùy chọn</b> – nghiệm thu được trực tiếp theo bảng đơn giá, hoặc chọn đơn đã ký để kiểm theo đơn.'
       : 'Hợp đồng ' + (pf === 'ESTIMATED' ? '<b>tạm tính</b>' : '<b>cố định</b>') + ': đơn đặt hàng <b>tùy chọn</b> – dùng khi mua hàng / giao hàng nhiều đợt.' + (pf === 'FIXED' ? ' Tổng khối lượng các đơn không vượt khối lượng hợp đồng.' : '')}
     Lập đơn ${hasBoq ? '(chọn hạng mục trong bảng ' + (pf === 'FRAMEWORK' ? 'đơn giá' : 'hạng mục') + ', ghi khối lượng)' : '(ghi giá trị)'} → 2 bên ký → <b>tải bản đã ký</b> thì đơn được xác nhận. Nghiệm thu chọn đơn thì không vượt khối lượng của đơn.
     ${canEdit ? `<div style="margin-top:8px"><button class="btn sm" onclick="orderForm('${esc(id)}')">${icon('plus')} Lập đơn đặt hàng</button></div>` : ''}</div>`;
@@ -6376,8 +6376,9 @@ function accDetailField(opts) {
   let root, form, recalc;
   const on = () => st.lines.length > 0;
   const EST = () => st.pf === 'ESTIMATED', FW = () => st.pf === 'FRAMEWORK';
-  // Có dùng đơn đặt hàng: HĐ nguyên tắc (bắt buộc) hoặc HĐ khác có đơn đã xác nhận (tùy chọn); BYO = đang nghiệm thu theo một đơn.
-  const ORD = () => FW() || st.orders.length > 0, BYO = () => FW() || !!st.orderId;
+  // Đơn đặt hàng tùy chọn với mọi hình thức HĐ (có đơn đã xác nhận thì hiện ô chọn); BYO = đang nghiệm thu theo một đơn.
+  // CAP: giới hạn KL còn lại – HĐ cố định, hoặc đang theo đơn. HĐ nguyên tắc không theo đơn: KL thực tế theo bảng đơn giá, không giới hạn từng hạng mục.
+  const ORD = () => st.orders.length > 0, BYO = () => !!st.orderId, CAP = () => BYO() || (!EST() && !FW());
   // HĐ nguyên tắc: chỉ các hạng mục của đơn đã chọn; "KL HĐ" = KL đặt hàng, "Đã NT trước" = đã nghiệm thu theo đơn.
   const applyOrder = () => {
     if (!BYO()) { st.lines = st.all; return; }
@@ -6386,8 +6387,8 @@ function accDetailField(opts) {
       return Object.assign({}, b, {boq_id: l.boq_id, item_code: l.item_code, item_name: l.item_name, unit: l.unit, unit_price: l.unit_price, contract_qty: l.qty,
         prev_qty: l.accepted_qty, approved_qty: l.accepted_qty, opening_qty: 0, current_qty: b.current_qty || 0}); }) : [];
   };
-  const orderSel = () => !ORD() ? '' : `<div class="form-section">Đơn đặt hàng<small>${FW() ? 'Hợp đồng nguyên tắc: nghiệm thu theo đơn đã được 2 bên ký' : 'Tùy chọn: chọn đơn để nghiệm thu theo đơn đã được 2 bên ký'}; không vượt khối lượng${st.all.length ? '' : ' / giá trị'} của đơn.</small></div>
-    ${st.orders.length ? `<label class="full" style="display:block;margin-bottom:10px"><select class="f" name="order_id" id="adOrder" ${opts.acceptanceId ? 'disabled' : ''}><option value="">${FW() ? '— Chọn đơn đặt hàng —' : '— Không theo đơn đặt hàng —'}</option>${st.orders.map(o =>
+  const orderSel = () => !ORD() ? '' : `<div class="form-section">Đơn đặt hàng<small>${'Tùy chọn: chọn đơn để nghiệm thu theo đơn đã được 2 bên ký'}; không vượt khối lượng${st.all.length ? '' : ' / giá trị'} của đơn.</small></div>
+    ${st.orders.length ? `<label class="full" style="display:block;margin-bottom:10px"><select class="f" name="order_id" id="adOrder" ${opts.acceptanceId ? 'disabled' : ''}><option value="">— Không theo đơn đặt hàng —</option>${st.orders.map(o =>
       `<option value="${esc(o.order_id)}" ${o.order_id === st.orderId ? 'selected' : ''}>${esc(o.order_no)} · ${fdate(o.order_date)} · ${esc(money(o.value_excl_vat))} (đã NT ${esc(moneyShort(o.accepted_value))})</option>`).join('')}</select>
       ${opts.acceptanceId && st.orderId ? `<input type="hidden" name="order_id" value="${esc(st.orderId)}">` : ''}</label>`
       : `<div class="imp-msg bad" style="margin-bottom:10px">${icon('alert')}<span>Hợp đồng chưa có <b>đơn đặt hàng đã được 2 bên ký</b>. Mở hợp đồng › tab <b>Đơn đặt hàng</b> để lập đơn và tải bản đã ký.</span></div>`}
@@ -6410,7 +6411,7 @@ function accDetailField(opts) {
       qs('[data-v]', tr).textContent = v ? nf0.format(v) : '';
       const overQ = q !== '' && !isNaN(q) && q > rem + 1e-6, invalid = q !== '' && (isNaN(q) || q < 0);
       const varRow = EST() && q !== '' && !invalid && (overQ || Math.abs(price - N(b.unit_price)) > 0.5);
-      const over = invalid || (overQ && (!EST() || BYO())); if (over) bad++; if (varRow) vari++;
+      const over = invalid || (overQ && CAP()); if (over) bad++; if (varRow) vari++;
       tr.classList.toggle('bad-row', over); tr.classList.toggle('chk-row', varRow);
       qs('[data-cum]', tr).textContent = Q(N(b.prev_qty) + (isNaN(q) ? 0 : N(q)));
     });
@@ -6427,9 +6428,9 @@ function accDetailField(opts) {
     // Lý do khi lũy kế nghiệm thu vượt giá trị HĐ (tạm tính / nguyên tắc nhập tổng giá trị – không có bảng hạng mục).
     const valReason = () => !opts.acceptanceId && (EST() || FW()) && !st.all.length ? `<label class="full" style="display:block;margin-top:8px"><span class="small"><b>Lý do nghiệm thu vượt giá trị hợp đồng</b> (chỉ cần khi lũy kế vượt giá trị HĐ)</span>
       <textarea class="f" name="variance_reason" placeholder="VD: Khối lượng thực tế tăng, 2 bên đã ký xác nhận…">${esc(st.reason || '')}</textarea></label>` : '';
-    if (!on() && FW()) {
+    if (!on() && FW() && st.cid) {
       root.hidden = false;
-      root.innerHTML = orderSel() + (st.all.length && st.orderId ? '<div class="muted small">Đơn này không có hạng mục.</div>' : st.all.length ? '<div class="muted small">Chọn đơn để nhập khối lượng nghiệm thu theo từng hạng mục của đơn.</div>' : '') + valReason();
+      root.innerHTML = orderSel() + (st.all.length && st.orderId ? '<div class="muted small">Đơn này không có hạng mục.</div>' : `<div class="form-section">Hợp đồng nguyên tắc<small>Nhập tổng giá trị nghiệm thu theo khối lượng thực tế${st.orders.length ? ' (hoặc chọn đơn đặt hàng đã ký)' : ''}. Lũy kế vượt giá trị hợp đồng cần ghi lý do.</small></div>`) + valReason();
       bindOrder(); return;
     }
     if (!on() && EST() && st.cid) {
@@ -6448,7 +6449,7 @@ function accDetailField(opts) {
       const g = qs('#adGoBoq', root); if (g) g.onclick = () => { closeModal(); S.ui.contract = {tab: 'boq', id: st.cid}; go('contract', st.cid); };
       return;
     }
-    root.innerHTML = orderSel() + `<div class="form-section">Khối lượng nghiệm thu theo hạng mục<small>${BYO() ? 'Theo đơn đặt hàng đã chọn: lũy kế không vượt khối lượng đặt hàng. ' : EST() ? '<b>Hợp đồng tạm tính</b>: được nghiệm thu vượt khối lượng HĐ và sửa đơn giá thực tế (ô đơn giá) – bắt buộc ghi lý do. ' : ''}Hợp đồng có hạng mục theo dự toán: nhập khối lượng kỳ này; lũy kế (kể cả đợt nháp / chờ duyệt) không vượt khối lượng hợp đồng.</small></div>
+    root.innerHTML = orderSel() + `<div class="form-section">Khối lượng nghiệm thu theo hạng mục<small>${BYO() ? 'Theo đơn đặt hàng đã chọn: lũy kế không vượt khối lượng đặt hàng. ' : FW() ? '<b>Hợp đồng nguyên tắc</b>: nhập khối lượng thực tế theo bảng đơn giá (không giới hạn khối lượng từng hạng mục). ' : EST() ? '<b>Hợp đồng tạm tính</b>: được nghiệm thu vượt khối lượng HĐ và sửa đơn giá thực tế (ô đơn giá) – bắt buộc ghi lý do. ' : ''}Hợp đồng có hạng mục theo dự toán: nhập khối lượng kỳ này${CAP() ? '; lũy kế (kể cả đợt nháp / chờ duyệt) không vượt khối lượng ' + (BYO() ? 'đơn' : 'hợp đồng') : ''}.</small></div>
       ${st.unalloc > 1000 ? `<div class="imp-msg bad" style="margin-bottom:8px">${icon('alert')}<span><b>Cột “Đã NT trước” chưa gồm ${esc(money(st.unalloc))}</b> đã nghiệm thu bằng <b>tổng tiền</b> (các đợt lập trước khi HĐ có hạng mục, tổng ${esc(money(st.legacy))}).
         Hãy phân bổ phần này vào <b>KL đã NT trước</b> của từng hạng mục, nếu không khối lượng còn lại sẽ bị tính thừa và đợt này có thể vượt giá trị HĐ.
         ${canRole('CONTRACT') ? `<button type="button" class="btn sm" id="adAlloc" style="margin-left:6px">${icon('edit')} Phân bổ ngay</button>` : ''}</span></div>` : ''}
@@ -6461,7 +6462,7 @@ function accDetailField(opts) {
       <tbody>${st.lines.map((b, i) => { const rem = N(b.contract_qty) - N(b.prev_qty);
         return `<tr data-i="${i}" data-q="${esc(foldTxt(b.item_code + ' ' + b.item_name))}"><td>${esc(b.item_name)}<div class="sub"><span class="code">${esc(b.item_code || '')}</span> · ${esc(b.unit)}</div></td>
         <td class="num">${Q(b.contract_qty)}</td><td class="num">${Q(b.prev_qty)}${N(b.approved_qty) !== N(b.prev_qty) ? `<div class="sub">đã duyệt ${Q(b.approved_qty)}</div>` : ''}${N(b.opening_qty) ? `<div class="sub">gồm ${Q(b.opening_qty)} trước chi tiết</div>` : ''}</td>
-        <td class="num">${rem > 0 ? Q(rem) : '<span class="pill ok">Đủ</span>'}</td><td class="num">${qtyInput('qty', N(b.current_qty) || '', rem <= 0 && !N(b.current_qty) && (!EST() || BYO()) ? 'disabled' : '')}</td>
+        <td class="num">${rem > 0 ? Q(rem) : '<span class="pill ok">Đủ</span>'}</td><td class="num">${qtyInput('qty', N(b.current_qty) || '', rem <= 0 && !N(b.current_qty) && CAP() ? 'disabled' : '')}</td>
         <td class="num" data-cum></td><td class="num">${EST() ? `<input class="f money" style="width:110px" type="text" inputmode="numeric" autocomplete="off" data-money data-price value="${esc(fmtMoneyText(N(b.current_price != null ? b.current_price : b.unit_price)))}">${'<div class="sub">HĐ ' + nf0.format(b.unit_price) + '</div>'}` : nf0.format(b.unit_price)}</td><td class="num" data-v></td></tr>`; }).join('')}</tbody></table></div>
       <div class="boq-foot"><span id="adSum"></span></div>
       ${EST() ? `<label class="full" id="adVar" hidden style="display:block;margin-top:8px"><span class="small"><b>Lý do nghiệm thu khác hợp đồng</b> (vượt khối lượng / đơn giá thực tế) <span class="req">*</span></span><textarea class="f" name="variance_reason" placeholder="VD: Khối lượng đo thực tế tại hiện trường, 2 bên đã ký xác nhận…">${esc(st.reason || '')}</textarea></label>` : ''}
@@ -6509,7 +6510,7 @@ function accDetailField(opts) {
       const r = await callApi('acceptanceBoq', {contract_id: cid, acceptance_id: opts.acceptanceId || ''});
       if (st.cid !== cid || !root.isConnected) return;
       st.all = r.lines || []; st.rate = N(r.vat_rate); st.unalloc = N(r.unallocated); st.legacy = N(r.legacy_value);
-      st.pf = r.price_form || 'FIXED'; st.orders = r.orders || []; st.orderId = r.order_id || (st.pf === 'FRAMEWORK' && st.orders.length === 1 && !opts.acceptanceId ? st.orders[0].order_id : ''); st.reason = r.variance_reason || '';
+      st.pf = r.price_form || 'FIXED'; st.orders = r.orders || []; st.orderId = r.order_id || ''; st.reason = r.variance_reason || '';
       applyOrder(); draw();
     } catch (e) { toast(e.message, true); }
   };
@@ -6519,12 +6520,11 @@ function accDetailField(opts) {
       f.addEventListener('change', e => { if (e.target.name === 'contract_id') { st.vatTouched = false; load(e.target.value); } });
       f.addEventListener('input', e => { if (e.target.name === 'vat_amount') { st.vatTouched = true; st.vatManual = true; } }); },
     collect: async () => {
-      if (FW() && !st.orderId) throw new Error('Hợp đồng nguyên tắc: chọn Đơn đặt hàng (đã được 2 bên ký) của đợt nghiệm thu.');
       if (!on()) return undefined;
       const out = [];
       st.lines.forEach(b => { const q = b.cur; if (q === '' || q == null || N(q) === 0) return;
         if (isNaN(q) || q < 0) throw new Error('Hạng mục "' + b.item_name + '": khối lượng không hợp lệ.');
-        if ((!EST() || BYO()) && q > N(b.contract_qty) - N(b.prev_qty) + 1e-6) throw new Error('Hạng mục "' + b.item_name + '": vượt khối lượng còn lại ' + Q(N(b.contract_qty) - N(b.prev_qty)) + ' ' + b.unit + '. '
+        if (CAP() && q > N(b.contract_qty) - N(b.prev_qty) + 1e-6) throw new Error('Hạng mục "' + b.item_name + '": vượt khối lượng còn lại ' + Q(N(b.contract_qty) - N(b.prev_qty)) + ' ' + b.unit + '. '
           + (BYO() ? 'Cần lập đơn đặt hàng bổ sung.' : 'Hợp đồng cố định: cần Phụ lục điều chỉnh khối lượng.'));
         out.push(EST() ? {boq_id: b.boq_id, qty_current: q, unit_price: N(b.curPrice)} : {boq_id: b.boq_id, qty_current: q}); });
       if (!out.length) throw new Error('Nhập khối lượng nghiệm thu cho ít nhất một hạng mục.');
