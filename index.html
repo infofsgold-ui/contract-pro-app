@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-build="2951138d1d" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="vi" data-build="e3ca33f24d" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Contract Pro</title>
 <meta name="theme-color" content="#efeee7">
@@ -791,6 +791,7 @@ tbody tr:hover{background:var(--surface-2)}
 .imp-table tr.grp td{background:var(--surface-2);font-weight:600}.imp-table tr.skip td{color:var(--muted)}
 .imp-sum .good{color:var(--ok)}.imp-sum .bad,.boq-ed .bad{color:var(--bad)}
 .boq-ed{display:flex;flex-direction:column;gap:8px}
+.boq-ed .vat-in{width:72px;text-align:right}.boq-ed .vat-in.bad{border-color:var(--bad);color:var(--bad)}
 .boq-pick{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.boq-pick .search{display:flex!important;flex-direction:row!important;align-items:center;flex:1;min-width:220px;width:auto;height:38px;font-weight:400}
 .boq-pick .search svg{flex:none}
 .boq-res{border:1px solid var(--line-2);border-radius:10px;max-height:260px;overflow:auto;background:var(--surface)}
@@ -818,6 +819,8 @@ input.f.ro{background:var(--surface-3);color:var(--text-2)}
 .file-link svg{flex:none}
 .row-acts{display:contents}
 .modal-layer .overlay{z-index:120}
+.bg-park .overlay{z-index:125} /* form lưu ngầm bị lỗi hiện lại chồng lên form đang mở */
+.bg-park[hidden]{display:none}
 /* Thẻ hợp đồng trên điện thoại */
 .ct-cards{display:grid;gap:10px;padding:4px 12px 12px}
 .ct-card{display:grid;gap:7px;padding:14px 16px;border-radius:20px;background:var(--bg);border-left:4px solid var(--line-2);cursor:pointer;-webkit-tap-highlight-color:transparent;min-width:0}
@@ -877,7 +880,7 @@ input.f.ro{background:var(--surface-3);color:var(--text-2)}
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts"></div>
 <script>
-window.CMP_BUILD = "2951138d1d";
+window.CMP_BUILD = "e3ca33f24d";
 window.CMP_API_URL = "https://script.google.com/macros/s/AKfycbzIXM_b0CbZELvNOamNOFe6tr680EO6qqebVB4QXlrVix1IrsRdfrxKp_sfOFSerFnB0g/exec";
 window.google = { script: { get run() {
   let ok = function () {}, fail = function () {};
@@ -956,7 +959,7 @@ function callApiFast(action, payload) {
   if (!hit) return fresh;
   const page = S.page, param = S.param, seq = NAV_SEQ;
   fresh.then(d => {
-    if (JSON.stringify(d) === hit.s || seq !== NAV_SEQ || S.page !== page || S.param !== param || document.querySelector('.modal')) return;
+    if (JSON.stringify(d) === hit.s || seq !== NAV_SEQ || S.page !== page || S.param !== param || document.querySelector('#modalRoot .modal, .modal-layer .modal, .bg-park:not([hidden]) .modal')) return;
     const y = window.scrollY; go(page, param); requestAnimationFrame(() => window.scrollTo(0, y));
   }).catch(() => {});
   return Promise.resolve(hit.d);
@@ -1165,11 +1168,13 @@ function openForm(opts) {
     return `<label class="${f.full ? 'full' : ''}"${grp}><span>${esc(f.label)}${req}</span>${input}${f.hint ? `<span class="hint">${esc(f.hint)}</span>` : ''}</label>`;
   };
   // opts.layer: form phụ mở CHỒNG lên form đang mở (VD: thêm NCC ngay trong form Tạo hợp đồng) – form dưới giữ nguyên dữ liệu.
-  const R = opts.layer ? modalLayer() : qs('#modalRoot'), close = opts.layer ? () => R.remove() : closeModal;
+  // opts.background: LƯU NGẦM – bấm Lưu là đóng form ngay (không chờ máy chủ, không chờ tải file lên Drive), người dùng nhập tiếp hồ sơ khác.
+  // Form được cất (ẩn, giữ nguyên dữ liệu và file đã chọn); lưu lỗi thì hiện lại đúng form đó để sửa và bấm Lưu lại.
+  let R = opts.layer ? modalLayer() : qs('#modalRoot'), close = opts.layer ? () => R.remove() : closeModal;
   R.innerHTML = `<div class="overlay" id="ov"><form class="modal${opts.wide ? ' wide' : ''}" id="mf" novalidate>
     <div class="modal-head"><h3>${esc(opts.title)}</h3><button type="button" class="icon-btn" id="mx" aria-label="Đóng">${icon('x')}</button></div>
     <div class="modal-body">${opts.intro ? `<p class="muted small" style="margin:0 0 14px">${opts.intro}</p>` : ''}<div class="form-grid">${opts.fields.map(fieldHtml).join('')}${opts.calc ? '<div class="calc" id="calc"></div>' : ''}</div></div>
-    <div class="modal-foot"><button type="button" class="btn ghost" id="mc">Hủy</button><button class="btn" id="ms">${esc(opts.submit || 'Lưu')}</button></div>
+    <div class="modal-foot"><button type="button" class="btn ghost" id="mc">Hủy</button>${opts.again ? `<button class="btn ghost" id="msa" data-again="1">${esc(opts.againLabel || 'Lưu & nhập tiếp')}</button>` : ''}<button class="btn" id="ms">${esc(opts.submit || 'Lưu')}</button></div>
   </form></div>`;
   const form = qs('#mf', R);
   const read = () => { const o = {}; new FormData(form).forEach((v, k) => { if (!(v instanceof File)) o[k] = v; }); opts.fields.forEach(f => { if (f.type === 'number' && o[f.name] !== '') o[f.name] = Number(o[f.name]); if (f.type === 'money' && f.name in o) o[f.name] = parseMoney(o[f.name]); }); return o; };
@@ -1181,15 +1186,16 @@ function openForm(opts) {
     const ab = f.onAdd && qs(`[data-add="${f.name}"]`, form);
     if (ab) ab.onclick = e => { e.preventDefault(); const box = qs(`[data-combo="${f.name}"]`, form); f.onAdd(form, o => box && box._comboAdd && box._comboAdd(o)); }; });
   recalc();
-  qs('#mx', R).onclick = qs('#mc', R).onclick = close;
+  qs('#mx', R).onclick = qs('#mc', R).onclick = () => close();
   qs('#ov', R).addEventListener('mousedown', e => { if (e.target.id === 'ov') close(); });
   const first = form.querySelector('input,select,textarea'); if (first) first.focus();
   form.onsubmit = async e => {
     e.preventDefault();
-    const missing = opts.fields.filter(f => f.required && !['custom','file','section'].includes(f.type) && !String(form.elements[f.name].value).trim());
+    const missing = opts.fields.filter(f => f.required && !['custom','file','section'].includes(f.type) && !form.elements[f.name].readOnly && !String(form.elements[f.name].value).trim());
     if (missing.length) { toast('Vui lòng nhập: ' + missing.map(f => f.label).join(', '), true);
       const m = missing[0]; (m.type === 'combo' ? qs(`[data-combo="${m.name}"] .combo-in`, form) : form.elements[m.name]).focus(); return; }
-    const btn = qs('#ms', R); btn.disabled = true; btn.textContent = 'Đang lưu…';
+    const btn = qs('#ms', R), again = !!(e.submitter && e.submitter.dataset.again); btn.disabled = true; btn.textContent = 'Đang lưu…';
+    const reset = () => { btn.disabled = false; btn.textContent = opts.submit || 'Lưu'; };
     try {
       const o = read();
       for (const f of opts.fields) {
@@ -1197,11 +1203,29 @@ function openForm(opts) {
         if (f.type === 'file') { const file = form.elements[f.name].files[0]; o[f.name] = file ? await readPdf(file) : null;
           if (f.required && !file) throw new Error('Vui lòng chọn file: ' + f.label); }
       }
+      if (opts.background) {
+        // Cất form (giữ nguyên DOM: dữ liệu, file, bảng hạng mục…) rồi lưu ở nền theo hàng đợi – các lần lưu chạy lần lượt.
+        let park = R.classList && R.classList.contains('bg-park') ? R : null;
+        if (!park) { park = document.createElement('div'); park.className = 'bg-park'; document.body.appendChild(park);
+          park.appendChild(qs('#ov', R)); if (opts.layer) R.remove(); else closeModal(); R = park; close = () => park.remove(); }
+        park.hidden = true;
+        bgSave(opts.title, () => opts.onSubmit(o), () => park.remove(), err => {
+          reset(); park.hidden = false; toast('Chưa lưu được “' + opts.title + '”: ' + err.message + ' – form đã mở lại để sửa.', true); });
+        if (again && opts.again) opts.again(); else toast('Đang lưu ngầm “' + opts.title + '” – bạn có thể nhập tiếp hồ sơ khác.');
+        return;
+      }
       await opts.onSubmit(o); close();
     }
-    catch (err) { toast(err.message, true); btn.disabled = false; btn.textContent = opts.submit || 'Lưu'; }
+    catch (err) { toast(err.message, true); reset(); }
   };
 }
+// Hàng đợi lưu ngầm: chạy lần lượt (tránh tranh khóa ghi trên máy chủ), đếm số hồ sơ đang lưu, cảnh báo khi đóng trang lúc còn lưu dở.
+let SAVE_Q = Promise.resolve(), SAVE_N = 0;
+function bgSave(title, run, onOk, onErr) {
+  SAVE_N++; syncBadge();
+  SAVE_Q = SAVE_Q.then(run).then(onOk, onErr).finally(() => { SAVE_N--; syncBadge(); });
+}
+window.addEventListener('beforeunload', e => { if (SAVE_N) { e.preventDefault(); e.returnValue = 'Còn hồ sơ đang lưu – đóng trang bây giờ có thể mất dữ liệu.'; return e.returnValue; } });
 // Ô chọn có tìm kiếm: gõ một phần tên / mã / MST (không cần dấu) → danh sách gợi ý → bấm hoặc Enter để chọn.
 // options: [[giá trị, tên hiển thị, dòng phụ]]. Giá trị thật nằm trong input ẩn cùng name, nên form/onChange dùng như select.
 const foldTxt = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
@@ -1444,10 +1468,13 @@ function refresh(msg) {
   // Riêng trường hợp cần dữ liệu mới ngay (VD: vừa tạo HĐ rồi mở trang HĐ đó), gọi refresh(msg).wait.
   const done = Promise.resolve(); done.wait = job; return done;
 }
-function setSyncing(on) {
+let SYNCING = false;
+function setSyncing(on) { SYNCING = !!on; syncBadge(); }
+function syncBadge() {
   let el = qs('#syncBadge');
-  if (!el) { el = document.createElement('div'); el.id = 'syncBadge'; el.className = 'sync-badge'; el.innerHTML = '<span class="spinner sm"></span>Đang cập nhật số liệu…'; document.body.appendChild(el); }
-  el.hidden = !on;
+  if (!el) { el = document.createElement('div'); el.id = 'syncBadge'; el.className = 'sync-badge'; el.innerHTML = '<span class="spinner sm"></span><span></span>'; document.body.appendChild(el); }
+  el.lastChild.textContent = SAVE_N ? 'Đang lưu ' + SAVE_N + ' hồ sơ…' : 'Đang cập nhật số liệu…';
+  el.hidden = !(SAVE_N || SYNCING);
 }
 async function list(table) {
   if (!S.cache[table]) S.cache[table] = await callApi('list', {table});
@@ -1506,7 +1533,7 @@ function editAppendix(a) {
   // Giá trị "sau điều chỉnh" khi sửa = giá trị HĐ hiện tại (gồm cả phụ lục này và các phụ lục khác) – đổi số này = đổi phần chênh của phụ lục này.
   const base = {ex: now.ex0 - N(a.value_change_excl_vat), vat: now.vat0 - N(a.vat_change)};
   const bq = appendixBoq(now, a.contract_id, 'Bảng hạng mục hiện hành của hợp đồng – sửa khối lượng / đơn giá theo phụ lục này (VD phụ lục đổi đơn giá). Đơn đặt hàng, nghiệm thu lập sau dùng đơn giá mới; đợt / đơn đã lập giữ giá cũ.');
-  openForm({title: 'Sửa phụ lục ' + a.appendix_code, submit: 'Lưu sửa đổi', wide: bq.boq.length ? 1 : 0,
+  openForm({background: true, title: 'Sửa phụ lục ' + a.appendix_code, submit: 'Lưu sửa đổi', wide: bq.boq.length ? 1 : 0,
     intro: 'Phụ lục đang có hiệu lực. Nhập lại <b>giá trị / VAT của hợp đồng sau điều chỉnh</b> (đã gồm các phụ lục khác). Mỗi lần sửa bắt buộc ghi lý do và đính kèm file căn cứ.'
       + (a.boq_summary ? '<br>Phụ lục đã điều chỉnh hạng mục: ' + esc(a.boq_summary) + '.' : ''),
     fields: [
@@ -1676,7 +1703,7 @@ function contractCard(c, i) {
     <div class="ct-name">${esc(c.contract_name)}</div>
     <div class="ct-meta"><span title="${IN ? 'Bên giao thầu' : 'Nhà cung cấp'}">${icon('truck')}<span>${esc(L.supplier(c.supplier_id) || '—')}</span></span>
       <span title="Dự án">${icon('building')}<span>${esc(L.project(c.project_id) || '—')}</span></span></div>
-    <div class="ct-val"><b>${moneyShort(c.contract_value)}</b>${pf !== 'FIXED' ? `<span class="pill neu">${esc(PRICE_FORM_LABEL[pf])}</span>` : ''}<span class="muted small">NT ${moneyShort(c.accepted_value)}</span></div>
+    <div class="ct-val"><b>${cvHtml(c, moneyShort)}</b>${pf !== 'FIXED' ? `<span class="pill neu">${esc(PRICE_FORM_LABEL[pf])}</span>` : ''}<span class="muted small">NT ${moneyShort(c.accepted_value)}</span></div>
     <div class="ct-bar" title="Nghiệm thu ${nf0.format(p)}% giá trị HĐ"><div class="progress"><i style="width:${Math.min(100, p)}%"></i></div><span>${nf0.format(p)}%</span></div>
     ${canSubmit('CONTRACT', c) ? `<div class="ct-act">${submitBtn('CONTRACT', c)}</div>` : ''}
   </div>`;
@@ -1716,8 +1743,8 @@ PAGES.contracts = function () {
       {h:'Hợp đồng', f:c => `<span class="code">${esc(c.contract_code)}</span><div class="sub">${esc(c.contract_name)}</div>`},
       {h:'Dự án / Gói thầu', f:c => `${esc(L.project(c.project_id))}<div class="sub">${esc(c.package_name || '')}</div>`},
       {h:'Nhà cung cấp', f:c => esc(L.supplier(c.supplier_id))},
-      {h:'Giá trị điều chỉnh', num:1, f:c => M(c.contract_value)},
-      {h:'Nghiệm thu', w:'170px', f:c => progressCell(c.accepted_value, c.contract_value)},
+      {h:'Giá trị điều chỉnh', num:1, f:c => cvHtml(c)},
+      {h:'Nghiệm thu', w:'170px', f:c => openValC(c) ? `<span class="muted small">Đã NT ${esc(moneyShort(c.accepted_value))}</span>` : progressCell(c.accepted_value, c.contract_value)},
       {h:'Trạng thái', f:c => contractPill(c, true)},
       {h:'', f:c => submitBtn('CONTRACT', c)}
     ], rows, {onRow: 1, empty: ui.q || ui.status || ui.company ? 'Không có hợp đồng phù hợp bộ lọc.' : 'Chưa có hợp đồng nào.'})
@@ -1788,7 +1815,7 @@ PAGES.contract = async function (id) {
       </div>
       <div class="stack-bar" title="Trên giá trị HĐ điều chỉnh ${esc(money(cv))}">${segs.map(s => s[0] > 0 ? `<i style="flex:${s[0]};background:${s[1]}" title="${esc(s[2])}: ${esc(money(s[0]))}"></i>` : '').join('')}</div>
       <div class="stack-legend">
-        <div>Giá trị HĐ điều chỉnh<b>${M(cv)}</b></div>
+        <div>Giá trị HĐ điều chỉnh<b>${cvHtml(c)}</b>${isPctC(c) ? `<span class="muted small">${esc(pctValText(c))}</span>` : ''}</div>
         <div><i style="background:var(--s3)"></i>Đã chi<b>${M(paid)}</b></div>
         <div><i style="background:var(--s1)"></i>Nghiệm thu chưa chi<b>${M(accSeg)} <span class="muted small">· tổng NT ${moneyShort(acc)} (${nf0.format(pct(acc, cv))}%)</span></b></div>
         <div><i style="background:var(--surface-3);outline:1px solid var(--line-2)"></i>Còn lại<b>${M(rest)}</b></div>
@@ -1812,7 +1839,7 @@ PAGES.contract = async function (id) {
         <div>Ngày ký<b>${fdate(c.sign_date)}</b></div>
         <div>Ngày hiệu lực<b>${fdate(c.effective_date)}</b></div>
         <div>Kết thúc dự kiến<b>${fdate(c.planned_end_date)}</b></div>
-        <div>Giá trị gốc trước VAT<b>${money(c.original_value_excl_vat)}</b></div>
+        <div>Giá trị gốc trước VAT<b>${isPctC(c) && !N(c.original_value_excl_vat) ? 'Chưa xác định' : money(c.original_value_excl_vat)}</b>${isPctC(c) ? `<span class="muted small">Theo tỷ lệ: ${esc(pctValText(c))}</span>` : ''}</div>
         <div>VAT<b>${nf1.format(N(c.vat_rate))}% · ${money(c.original_vat_amount)}</b></div>
         <div>Phụ lục đã duyệt<b>${money(cv - N(c.original_value_excl_vat))}</b></div>
         <div>Tạm ứng<b>${nf1.format(N(c.advance_rate))}%${N(c.advance_rate) ? ` · thu hồi ${nf1.format(advRateOf(c))}%/đợt` : ''}</b></div>
@@ -2069,7 +2096,7 @@ PAGES.payments = function () {
   const pui = S.ui.payments || (S.ui.payments = {status: '', q: '', dir: ''}), pdir = pui.dir || '';
   const vv = pdir === 'IN' ? 'thu' : pdir === 'OUT' ? 'chi' : 'chi / thu';
   serverListPage({key: 'payments', table: 'PAYMENT_REQUEST', dirs: 1, redraw: () => PAGES.payments(), title: 'Thanh toán – Thu & Chi', desc: '<b>Chi</b>: HĐ đầu ra (trả NCC / thầu phụ). <b>Thu</b>: HĐ đầu vào (CĐT / Tổng thầu trả cho mình). Lập đề nghị → Kế toán trưởng duyệt → KTT giao việc chi cho Kế toán / Thủ quỹ → người được giao chi (một hoặc nhiều lần), ghi nhận từng lần → bấm Hoàn thành. Thực trả theo đề nghị = giá trị đề nghị − thu hồi tạm ứng − giữ lại bảo hành − khấu trừ khác; số chi thực tế có thể khác đề nghị.',
-    action: canRole('CONTRACT','ACCOUNTANT') ? `<button class="btn ghost" onclick="startAdvanceRequest()">${icon('plus')} Lập đề nghị tạm ứng</button><button class="btn ghost" onclick="newPaymentRequest('', 'IN')">${icon('plus')} Lập đề nghị thu</button><button class="btn" onclick="newPaymentRequest('', 'OUT')">${icon('plus')} Lập đề nghị thanh toán</button>` : '',
+    action: importBtn('ADVANCE', 'Nhập tạm ứng từ Excel') + (canRole('CONTRACT','ACCOUNTANT') ? `<button class="btn ghost" onclick="startAdvanceRequest()">${icon('plus')} Lập đề nghị tạm ứng</button><button class="btn ghost" onclick="newPaymentRequest('', 'IN')">${icon('plus')} Lập đề nghị thu</button><button class="btn" onclick="newPaymentRequest('', 'OUT')">${icon('plus')} Lập đề nghị thanh toán</button>` : ''),
     assigns: canRole('CHIEF_ACCOUNTANT') ? [['', 'Mọi người'], ['NONE', 'Chưa giao người chi']] : role() === 'ACCOUNTANT' ? [['', 'Tất cả'], ['MINE', 'Giao cho tôi']] : null,
     statuses: ['PENDING','APPROVED','PART_PAID','PAID','DRAFT','REJECTED'], labels: {DRAFT: 'Nháp', PENDING: 'Chờ duyệt', APPROVED: 'Chờ ' + vv, PART_PAID: pdir === 'IN' ? 'Thu một phần' : pdir === 'OUT' ? 'Chi một phần' : 'Một phần', PAID: 'Đã ' + vv, REJECTED: 'Từ chối'}, render: r => paymentTable(r, null, false),
     after: `<div class="card" style="margin-top:14px"><div class="card-head"><h2>Giao dịch ${vv} tiền gần đây</h2><small id="txCount"></small></div><div id="txRecent">${skeletonRows(4)}</div></div>`,
@@ -2572,10 +2599,16 @@ function loadXlsx() {
   return XLSX_LOADING;
 }
 const importSpec = entity => (S.boot.importSpecs || {})[entity];
-function importBtn(entity) {
+function importBtn(entity, label) {
   const s = importSpec(entity);
-  return s && s.canImport ? `<button class="btn ghost" onclick="importExcel('${entity}')">${icon('upload')} Nhập từ Excel</button>` : '';
+  return s && s.canImport ? `<button class="btn ghost" onclick="importExcel('${entity}')">${icon('upload')} ${esc(label || 'Nhập từ Excel')}</button>` : '';
 }
+// Ghi chú cách ghi nhận dữ liệu nhập (file mẫu + hộp thoại nhập).
+const IMPORT_NOTE = {
+  SUPPLIER: '',
+  ADVANCE: 'Mỗi dòng là một khoản tạm ứng ĐÃ chi (HĐ đầu ra) hoặc ĐÃ nhận (HĐ đầu vào), ghi vào số dư tạm ứng của hợp đồng (tab Tạm ứng) để các lần thanh toán sau trừ Thu hồi tạm ứng. Không qua phê duyệt. Dòng trùng HĐ + ngày + số tiền đã có sẽ bị bỏ qua.'
+};
+const importNote = e => e in IMPORT_NOTE ? IMPORT_NOTE[e] : 'Dữ liệu được tạo ở trạng thái Nháp, sau đó trình duyệt như khi nhập tay.';
 // So khớp tiêu đề cột: bỏ dấu, chữ thường, bỏ ký tự đặc biệt ("Mã NCC *" = "ma ncc").
 const foldHead = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().replace(/[^a-z0-9%]+/g, ' ').trim();
 
@@ -2626,7 +2659,7 @@ async function downloadTemplate(entity) {
   const guide = [['Cột', 'Bắt buộc', 'Kiểu dữ liệu', 'Ghi chú']].concat(spec.columns.map(c => [c.label, c.required ? 'Có' : '', typeName[c.type] || c.type, c.hint || '']));
   guide.push([], ['Lưu ý'], ['• Giữ nguyên dòng tiêu đề; xóa dòng ví dụ trước khi nhập. Dòng trống được bỏ qua.'],
     ['• Mỗi lần nhập tối đa ' + spec.maxRows + ' dòng. Hệ thống kiểm tra thử từng dòng và chỉ nhập các dòng hợp lệ khi bạn xác nhận.']);
-  if (entity !== 'SUPPLIER') guide.push(['• Dữ liệu được tạo ở trạng thái Nháp; cần “Trình duyệt” như khi nhập tay.']);
+  if (importNote(entity)) guide.push(['• ' + importNote(entity)]);
   const gws = X.utils.aoa_to_sheet(guide); gws['!cols'] = [{wch: 26}, {wch: 10}, {wch: 26}, {wch: 70}];
   X.utils.book_append_sheet(wb, gws, 'Huong dan');
   // Mã tra cứu để điền đúng các cột mã.
@@ -2641,6 +2674,10 @@ async function downloadTemplate(entity) {
   if (entity === 'ACCEPTANCE') {
     lists.push(['SỐ HỢP ĐỒNG (đã duyệt)', 'Tên hợp đồng', 'Còn được nghiệm thu (₫)'],
       ...(S.boot.contracts || []).filter(c => !['DRAFT','TERMINATED','CLOSED'].includes(c.status)).map(c => [c.contract_code, c.contract_name, Math.max(0, N(c.contract_value) - N(c.accepted_value))]));
+  }
+  if (entity === 'ADVANCE') {
+    lists.push(['SỐ HỢP ĐỒNG', 'Tên hợp đồng', 'Thu / Chi', 'Tỷ lệ tạm ứng (%)', 'Đối tác'],
+      ...(S.boot.contracts || []).filter(c => !['TERMINATED','CLOSED'].includes(c.status)).map(c => [c.contract_code, c.contract_name, isIn(c.contract_direction) ? 'Thu' : 'Chi', N(c.advance_rate) || '', L.supplier(c.supplier_id)]));
   }
   if (lists.length) { const lws = X.utils.aoa_to_sheet(lists); lws['!cols'] = [{wch: 24}, {wch: 44}, {wch: 22}]; X.utils.book_append_sheet(wb, lws, 'Ma tra cuu'); }
   X.writeFile(wb, 'Mau_nhap_' + spec.sheet + '.xlsx');
@@ -2664,7 +2701,7 @@ function importExcel(entity) {
         <div class="imp-help">
           <p><b>Cột bắt buộc:</b> ${req.map(esc).join(', ')}.</p>
           <p>Dùng file mẫu để có đúng tiêu đề cột${entity === 'SUPPLIER' ? '' : ' và danh sách mã tra cứu'}. Tối đa ${spec.maxRows} dòng mỗi lần.</p>
-          ${entity === 'SUPPLIER' ? `<label class="chk"><input type="checkbox" id="impUpd"> Cập nhật NCC đã có (khớp theo Mã NCC)</label>` : '<p class="muted">Dữ liệu được tạo ở trạng thái Nháp, sau đó trình duyệt như khi nhập tay.</p>'}
+          ${entity === 'SUPPLIER' ? `<label class="chk"><input type="checkbox" id="impUpd"> Cập nhật NCC đã có (khớp theo Mã NCC)</label>` : `<p class="muted">${esc(importNote(entity))}</p>`}
           <button type="button" class="btn sm ghost" id="impTpl">${icon('download')} Tải file mẫu</button>
         </div>
       </div>${msg ? `<div class="imp-msg bad">${icon('alert')}<span>${esc(msg)}</span></div>` : ''}`;
@@ -3110,8 +3147,14 @@ function newContract(rec) {
         options:S.boot.lookups.suppliers.filter(s => keep(s.status, s.supplier_id, rec && rec.supplier_id)).sort((a, b) => String(a.supplier_name).localeCompare(String(b.supplier_name), 'vi'))
           .map(s => [s.supplier_id, s.supplier_name, 'Mã ' + s.supplier_code + (s.tax_code && s.tax_code !== s.supplier_code ? ' · MST ' + s.tax_code : '')])},
       {name:'package_name', label:'Gói thầu / hạng mục', required:1},
+      {name:'value_basis', label:'Cách xác định giá trị HĐ', type:'select', required:1, full:1, value:'AMOUNT',
+        options:[['AMOUNT', 'Số tiền cố định – nhập giá trị trước VAT'], ['PERCENT', 'Tỷ lệ % × giá trị cơ sở – giá trị theo % hoàn thành / % giá trị khác, chưa có số tiền cố định']],
+        init: f => basisSync(f, !edit)},
+      {name:'value_rate', label:'Tỷ lệ giá trị HĐ (%)', type:'number', min:0, max:100, step:'any', group:'pct', hint:'VD: 2,5 (% giá trị xây lắp)'},
+      {name:'value_base', label:'Giá trị cơ sở tạm tính (₫)', type:'money', min:0, group:'pct', hint:'Để trống nếu chưa biết → giá trị HĐ “chưa xác định”, nghiệm thu từng đợt theo % hoàn thành'},
+      {name:'value_base_desc', label:'Cơ sở tính %', full:1, group:'pct', hint:'VD: Giá trị xây lắp được duyệt / quyết toán'},
       {name:'original_value_excl_vat', label:'Giá trị trước VAT (₫)', type:'money', required:1, min:0},
-      {name:'vat_rate', label:'Thuế suất VAT (%)', type:'number', value:10, min:0, max:100},
+      {name:'vat_rate', label:'Thuế suất VAT (%)', type:'number', value:10, min:0, max:100, hint:'Thuế suất chung. Hạng mục có thuế suất khác: ghi ở cột Thuế GTGT của bảng hạng mục'},
       {name:'budget_excl_vat', label:'Ngân sách được duyệt – trước VAT (₫)', type:'money', min:0, hint:'Dùng cho cột Chênh lệch (giá trị thực hiện − PAKT) trong báo cáo dòng tiền'},
       {name:'sign_date', label:'Ngày ký', type:'date'},
       {name:'effective_date', label:'Ngày hiệu lực', type:'date'},
@@ -3129,12 +3172,14 @@ function newContract(rec) {
       {name:'late_interest_basis', label:'Tính theo', type:'select', options:[['PER_MONTH','%/tháng'],['PER_YEAR','%/năm']], value:'PER_MONTH'},
       {name:'late_interest_grace_days', label:'Số ngày ân hạn', type:'number', min:0, step:1, value:0, hint:'Số ngày sau hạn thanh toán chưa tính lãi'},
       {type:'section', label:'Hạng mục hợp đồng', hint:'Không bắt buộc. Loại HĐ Tư vấn / Hàng hóa / Dịch vụ: chọn từ Danh mục VT+HH; loại khác: chọn hạng mục từ dự toán của dự án, ghi khối lượng + đơn giá theo HĐ → nghiệm thu nhập khối lượng từng hạng mục. Giá trị trước VAT tự lấy bằng tổng hạng mục (sửa tăng được nếu HĐ còn phần khác).', newOnly: 1},
-      Object.assign(boqField({project: f => f.elements.project_id.value, material: f => f && materialType(f.elements.contract_type.value), onTotal: (total, n, f) => { const el = f && f.elements.original_value_excl_vat; if (!el || !n) return;
+      Object.assign(boqField({project: f => f.elements.project_id.value, vat: f => f && f.elements.vat_rate ? N(f.elements.vat_rate.value) : 10, material: f => f && materialType(f.elements.contract_type.value), onTotal: (total, n, f) => { const el = f && f.elements.original_value_excl_vat; if (!el || !n || el.readOnly) return;
         const cur = parseMoney(el.value); if (cur === '' || cur === S._boqAuto || N(cur) < total) { setMoney(el, total); S._boqAuto = total; } }}), {newOnly: 1}),
       {type:'section', label:'Bảo lãnh', hint:'Bảo lãnh thực hiện HĐ, tạm ứng, bảo hành… – đính kèm bản scan PDF (tối đa ' + MAX_PDF_MB + ' MB/file)', newOnly: 1},
       Object.assign(guaranteeRepeater(), {newOnly: 1}),
       {type:'section', label:'Tờ trình phê duyệt', hint:'Tờ trình phê duyệt ký hợp đồng / kết quả lựa chọn nhà thầu… – đính kèm bản scan PDF (tối đa ' + MAX_PDF_MB + ' MB/file). Người duyệt hợp đồng xem được tờ trình trong hộp “Chờ tôi duyệt”.', newOnly: 1},
-      Object.assign(proposalRepeater(), {newOnly: 1})
+      Object.assign(proposalRepeater(), {newOnly: 1}),
+      {type:'section', label:'Hợp đồng đã ký', hint:'Bản scan hợp đồng đã ký 2 bên (nếu đã có) – lưu vào thư mục hồ sơ HĐ, mục “Hợp đồng đã ký”. Chưa có thì tải sau ở trang chi tiết HĐ.', newOnly: 1},
+      {name:'signed_file', label:'Bản hợp đồng đã ký (PDF, tối đa ' + MAX_PDF_MB + ' MB)', type:'file', full:1, newOnly: 1}
   ];
   if (edit) {
     // Sửa: điền giá trị hiện tại; bảo lãnh thêm ở tab Bảo lãnh. Không còn phê duyệt HĐ: Quản lý HĐ tự sửa – bắt buộc lý do + file căn cứ.
@@ -3148,19 +3193,30 @@ function newContract(rec) {
     const fp = fields.find(f => f.name === 'project_id'); if (fp) fp.options = projectsOf(rec.company_id, rec.project_id);
     const fb = fields.find(f => f.name === 'payer_account_id'); if (fb) fb.options = bankOptions(rec.company_id);
     if (!N(rec.late_interest_rate)) { const fr = fields.find(f => f.name === 'late_interest_basis'); if (fr) fr.value = 'PER_MONTH'; }
+    fields.find(f => f.name === 'value_basis').value = isPctC(rec) ? 'PERCENT' : 'AMOUNT';
     fields.push({type:'section', label:'Căn cứ sửa', hint:'Bắt buộc mỗi lần sửa – lưu vào tab Lịch sử sửa của hợp đồng cùng các giá trị trước / sau'},
-      {name:'edit_reason', label:'Lý do sửa', type:'textarea', required:1, full:1}, editFileField('hợp đồng'));
+      {name:'edit_reason', label:'Lý do sửa', type:'textarea', required:1, full:1},
+      {name:'edit_file_kind', label:'File đính kèm là', type:'select', required:1, full:1, value: rec.signed_file_url ? 'OTHER' : 'SIGNED',
+        options:[['SIGNED', 'Bản hợp đồng đã ký – ghi nhận luôn vào mục “Hợp đồng đã ký” (không phải tải lại)'], ['OTHER', 'Văn bản căn cứ khác (biên bản, công văn…) – lưu ở “Hồ sơ sửa đổi”']],
+        hint: rec.signed_file_url ? 'HĐ đã có bản ký – chọn “Bản hợp đồng đã ký” nếu file này thay bản ký cũ (bản cũ vẫn giữ trong lịch sử tài liệu)' : 'HĐ chưa có bản ký'},
+      Object.assign(editFileField('hợp đồng'), {label: 'File căn cứ sửa hợp đồng (PDF, bắt buộc, tối đa ' + MAX_PDF_MB + ' MB)'}));
   }
   S._boqAuto = null;
   openForm({title: edit ? 'Sửa hợp đồng – ' + rec.contract_code : 'Tạo hợp đồng mới', submit: edit ? 'Lưu thay đổi' : 'Lưu hợp đồng', wide: !edit,
+    background: true, again: edit ? null : () => newContract(), againLabel: 'Lưu & tạo HĐ khác',
     intro: edit ? 'Sửa thông tin hợp đồng khi nhập sai hoặc có thay đổi: bắt buộc ghi <b>lý do</b> và đính kèm <b>file căn cứ</b> (PDF). Điều chỉnh theo thỏa thuận mới với đối tác → lập <b>Phụ lục</b>.'
       : 'Hợp đồng <b>có hiệu lực ngay khi lưu</b> (không cần phê duyệt) – lập được nghiệm thu, đơn đặt hàng, thanh toán ngay. Sửa sau này phải ghi lý do và đính kèm file căn cứ.',
     fields,
-    calc: o => { const v = N(o.original_value_excl_vat), vat = Math.round(v * N(o.vat_rate) / 100);
-      return lineCalc([['Giá trị trước VAT', money(v)], ['VAT ' + nf1.format(N(o.vat_rate)) + '%', money(vat)], ['Tổng gồm VAT', money(v + vat), 'total'],
+    calc: o => { if (o.value_basis === 'PERCENT' && !N(o.original_value_excl_vat))
+        return lineCalc([['Giá trị hợp đồng', 'Chưa xác định – ' + nfr.format(N(o.value_rate)) + '% × giá trị cơ sở'], ['Nghiệm thu / tạm ứng', 'Theo từng đợt, không giới hạn theo giá trị HĐ']]);
+      const v = N(o.original_value_excl_vat), bf = fields.find(f => f.name === 'boq'), bi = bf && bf.vatInfo && bf.vatInfo();
+      // Hạng mục có thuế suất riêng: VAT = Σ theo dòng + phần giá trị chưa phân bổ hạng mục × thuế suất HĐ (như máy chủ tính).
+      const vat = bi && bi.mixed ? bi.vat + Math.round(Math.max(0, v - bi.total) * N(o.vat_rate) / 100) : Math.round(v * N(o.vat_rate) / 100);
+      return lineCalc([['Giá trị trước VAT', money(v)], [bi && bi.mixed ? 'VAT theo thuế suất từng hạng mục' : 'VAT ' + nf1.format(N(o.vat_rate)) + '%', money(vat)], ['Tổng gồm VAT', money(v + vat), 'total'],
         ['Tạm ứng ' + nf1.format(N(o.advance_rate)) + '%', money(v * N(o.advance_rate) / 100)], ['Giữ lại bảo hành ' + nf1.format(N(o.retention_rate)) + '%', money(v * N(o.retention_rate) / 100)]]
         .concat(lateInterestCalc(o))); },
-    onChange: (e, form) => { if (e.target.name === 'company_id') {
+    onChange: (e, form) => { if (['value_basis','value_rate','value_base'].includes(e.target.name)) basisSync(form, !edit && e.target.name === 'value_basis');
+      if (e.target.name === 'company_id') {
       const fill = (sel, opts) => { sel.innerHTML = '<option value="">— Chọn —</option>' + opts.map(o => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join(''); };
       fill(form.elements.project_id, projectsOf(e.target.value));
       // Tài khoản thanh toán theo pháp nhân ký; chọn sẵn tài khoản mặc định.
@@ -3171,10 +3227,31 @@ function newContract(rec) {
     } },
     onSubmit: async o => {
       if (!N(o.late_interest_rate)) { o.late_interest_rate = ''; o.late_interest_basis = ''; o.late_interest_grace_days = ''; }
-      if (edit) { o.contract_id = rec.contract_id; const u2 = await callApi('updateContract', o); refresh(u2.unchanged ? 'Không có thay đổi.' : 'Đã cập nhật hợp đồng ' + (u2.contract_code || rec.contract_code) + '.'); return; }
-      const c = await callApi('createContract', o); S.page = 'contract'; S.param = c.contract_id;
-      await refresh('Đã tạo hợp đồng ' + c.contract_code + ((c.guarantees || []).length ? ' kèm ' + c.guarantees.length + ' bảo lãnh' : '') + (c.boq_count ? ', ' + c.boq_count + ' hạng mục' : '') + '.' + boqWarnText(c.boq_warnings)).wait; }
+      if (o.value_basis === 'PERCENT') { if (!(N(o.value_rate) > 0) || N(o.value_rate) > 100) throw new Error('Nhập Tỷ lệ giá trị HĐ (%) – lớn hơn 0, không quá 100.'); }
+      else { if (!(N(o.original_value_excl_vat) > 0)) throw new Error('Nhập Giá trị trước VAT (hoặc chọn Cách xác định giá trị = Tỷ lệ % nếu HĐ tính theo % hoàn thành).'); ['value_rate','value_base','value_base_desc'].forEach(k => delete o[k]); }
+      if (edit) { o.contract_id = rec.contract_id; o.edit_file_is_signed = o.edit_file_kind === 'SIGNED'; delete o.edit_file_kind;
+        const u2 = await callApi('updateContract', o); refresh(u2.unchanged ? 'Không có thay đổi.' : 'Đã cập nhật hợp đồng ' + (u2.contract_code || rec.contract_code) + '.'); return; }
+      if (!o.signed_file) delete o.signed_file;
+      const c = await callApi('createContract', o);
+      // Lưu ngầm: không tự chuyển trang (người dùng có thể đang nhập hồ sơ khác) – HĐ mới hiện trong danh sách sau khi số liệu tải lại.
+      refresh('Đã tạo hợp đồng ' + c.contract_code + ((c.guarantees || []).length ? ' kèm ' + c.guarantees.length + ' bảo lãnh' : '') + (c.boq_count ? ', ' + c.boq_count + ' hạng mục' : '') + (c.signed_file_url ? ', đã lưu bản ký' : '') + '.' + boqWarnText(c.boq_warnings)); }
   });
+}
+// Form HĐ: "Cách xác định giá trị". Tỷ lệ % → hiện ô tỷ lệ / giá trị cơ sở; Giá trị trước VAT tự tính = tỷ lệ × giá trị cơ sở (để trống nếu chưa có),
+// không nhập tay. setForm: lần đầu chọn Tỷ lệ % ở HĐ mới thì đổi Hình thức sang Tạm tính (giá trị chưa chốt).
+function basisSync(form, setForm) {
+  const F = form.elements, pctMode = F.value_basis.value === 'PERCENT', el = F.original_value_excl_vat;
+  qsa('[data-group="pct"]', form).forEach(x => x.hidden = !pctMode);
+  el.readOnly = pctMode; el.classList.toggle('ro', pctMode);
+  const lab = el.closest('label'), hint = lab && lab.querySelector('.hint') || (lab && lab.appendChild(Object.assign(document.createElement('span'), {className: 'hint'})));
+  if (pctMode) { const b = parseMoney(F.value_base.value), r = N(F.value_rate.value);
+    const nv = b === '' || !r ? '' : Math.round(N(b) * r / 100), old = el.value;
+    if (nv === '') el.value = ''; else setMoney(el, nv);
+    if (el.value !== old) el.dispatchEvent(new Event('input', {bubbles: true}));   // tính lại khung tổng hợp
+    if (hint) hint.textContent = 'Tự tính = tỷ lệ × giá trị cơ sở; để trống = chưa xác định';
+    if (setForm && F.price_form && F.price_form.value === 'FIXED') F.price_form.value = 'ESTIMATED'; }
+  else if (hint) hint.textContent = '';
+  if (!form._basisBound) { form._basisBound = 1; form.addEventListener('input', e => { if (['value_rate','value_base'].includes(e.target.name)) basisSync(form); }); }
 }
 // Ví dụ lãi quá hạn để người nhập kiểm tra đơn vị.
 function lateInterestCalc(o) {
@@ -3256,7 +3333,7 @@ function guaranteeTable(rows, contract) {
 }
 function newGuarantee(contractId) {
   const c = L.contract(contractId);
-  openForm({title: 'Thêm bảo lãnh – ' + (c ? c.contract_code : ''), submit: 'Lưu bảo lãnh', intro: 'File PDF được lưu vào thư mục hồ sơ của hợp đồng trên Google Drive.',
+  openForm({background: true, title: 'Thêm bảo lãnh – ' + (c ? c.contract_code : ''), submit: 'Lưu bảo lãnh', intro: 'File PDF được lưu vào thư mục hồ sơ của hợp đồng trên Google Drive.',
     fields: [
       {name:'guarantee_type', label:'Loại bảo lãnh', type:'select', required:1, options:Object.entries(S.boot.guaranteeTypes || {}), value:'PERFORMANCE'},
       {name:'guarantee_no', label:'Số thư bảo lãnh', required:1},
@@ -3277,6 +3354,12 @@ function setGuarantee(id, status) {
 
 // ---------- Hình thức hợp đồng & Đơn đặt hàng (HĐ nguyên tắc) ----------
 const PRICE_FORM_LABEL = {FIXED: 'Cố định', ESTIMATED: 'Tạm tính', FRAMEWORK: 'Nguyên tắc'};
+// HĐ tính giá trị theo tỷ lệ % × giá trị cơ sở; chưa có giá trị cơ sở → giá trị "chưa xác định" (không giới hạn nghiệm thu / tạm ứng).
+const isPctC = c => String((c && c.value_basis) || '').toUpperCase() === 'PERCENT';
+const openValC = c => isPctC(c) && !(N(c.contract_value != null ? c.contract_value : c.original_value_excl_vat) > 0);
+const pctValText = c => nfr.format(N(c.value_rate)) + '% × ' + (N(c.value_base) ? money(c.value_base) : 'giá trị cơ sở') + (c.value_base_desc ? ' (' + c.value_base_desc + ')' : '');
+// Ô giá trị HĐ: HĐ theo tỷ lệ % chưa xác định giá trị → "Theo x%" thay cho 0 ₫.
+const cvHtml = (c, fmt) => openValC(c) ? `<span class="pill neu" title="${esc(pctValText(c))}">Theo ${esc(nfr.format(N(c.value_rate)))}%</span>` : (fmt || M)(c.contract_value);
 const priceFormOfC = c => PRICE_FORM_LABEL[String((c && c.price_form) || '').toUpperCase()] ? String(c.price_form).toUpperCase() : 'FIXED';
 const ORDER_ST = {DRAFT: ['Chưa ký xác nhận', 'warn'], CONFIRMED: ['Đã xác nhận (2 bên ký)', 'ok'], CANCELLED: ['Đã hủy', 'neu']};
 function ordersView(d, c, id, canEdit) {
@@ -3313,7 +3396,7 @@ function orderForm(contractId, orderId) {
       recalc(); } }),
     collect: form => qsa('.boq-tbl tbody tr', form).map(tr => ({boq_id: boq[Number(tr.dataset.i)].boq_id, qty: parseQty(qs('input', tr).value)})).filter(x => x.qty !== '' && N(x.qty) > 0)};
   const total = form => hasBoq ? qsa('.boq-tbl tbody tr', form).reduce((t, tr) => { const q = parseQty(qs('input', tr).value); return t + (q && !isNaN(q) ? Math.round(q * N(boq[Number(tr.dataset.i)].unit_price)) : 0); }, 0) : 0;
-  openForm({title: (o ? 'Sửa đơn đặt hàng ' + o.order_no : 'Lập đơn đặt hàng') + ' – ' + ((L.contract(contractId) || {}).contract_code || ''), submit: 'Lưu đơn', wide: hasBoq ? 1 : 0,
+  openForm({background: true, title: (o ? 'Sửa đơn đặt hàng ' + o.order_no : 'Lập đơn đặt hàng') + ' – ' + ((L.contract(contractId) || {}).contract_code || ''), submit: 'Lưu đơn', wide: hasBoq ? 1 : 0,
     intro: 'Sau khi lưu, in / gửi đơn cho NCC ký. Khi 2 bên đã ký, bấm <b>Tải bản 2 bên đã ký</b> ở dòng đơn để xác nhận – chỉ đơn đã xác nhận mới được nghiệm thu.',
     fields: [
       {name:'order_no', label:'Số đơn đặt hàng', required:1, value: o ? o.order_no : ''}, {name:'order_date', label:'Ngày đơn', type:'date', required:1, value: o ? String(o.order_date).slice(0, 10) : today()},
@@ -3329,7 +3412,7 @@ function orderForm(contractId, orderId) {
 }
 function confirmOrderUi(orderId) {
   const o = (S.curOrders || []).find(x => x.order_id === orderId) || {};
-  openForm({title: 'Đơn ' + (o.order_no || '') + ' – bản 2 bên đã ký', submit: 'Tải lên & xác nhận',
+  openForm({background: true, title: 'Đơn ' + (o.order_no || '') + ' – bản 2 bên đã ký', submit: 'Tải lên & xác nhận',
     intro: 'Chọn file PDF đơn đặt hàng đã có chữ ký của cả hai bên. Lưu vào thư mục "Đơn đặt hàng" của hợp đồng trên Drive; đơn chuyển sang <b>Đã xác nhận</b> và được nghiệm thu.',
     fields: [{name:'file', label:'File PDF (tối đa ' + MAX_PDF_MB + ' MB)', type:'file', full:1, required:1}],
     onSubmit: async v => { if (!v.file) throw new Error('Chưa chọn file PDF.'); await callApi('confirmOrder', {order_id: orderId, file: v.file});
@@ -3431,7 +3514,7 @@ function appendixCalc(now, o, base, extra) {
 function newAppendix(contractId) {
   const now = appendixNow(contractId), {c, d} = now;
   const bq = appendixBoq(now, contractId, 'Nhập khối lượng / đơn giá SAU điều chỉnh, thêm hoặc bỏ hạng mục – đơn đặt hàng, nghiệm thu lập sau dùng đơn giá này. Không sửa gì thì phụ lục chỉ điều chỉnh giá trị. Đổi bảng mà giữ nguyên giá trị HĐ thì giá trị tự lấy theo tổng chênh của bảng.');
-  openForm({title: 'Thêm phụ lục – ' + (c ? c.contract_code : ''), submit: 'Lưu phụ lục', wide: bq.boq.length ? 1 : 0,
+  openForm({background: true, title: 'Thêm phụ lục – ' + (c ? c.contract_code : ''), submit: 'Lưu phụ lục', wide: bq.boq.length ? 1 : 0,
     intro: 'Nhập <b>giá trị và VAT sau điều chỉnh</b> theo phụ lục – hệ thống tự tính phần chênh. Phụ lục <b>có hiệu lực ngay</b> từ ngày ký (không cần duyệt): '
       + 'các đợt nghiệm thu, đơn đặt hàng, thanh toán lập sau dùng giá trị / khối lượng / đơn giá mới; đợt đã lập trước giữ nguyên giá cũ.'
       + (bq.boq.length ? ' <b>Đổi đơn giá</b>: sửa ở bảng hạng mục bên dưới (giá trị HĐ đổi nhưng không sửa bảng thì đơn giá đặt hàng / nghiệm thu không đổi).' : ''),
@@ -3453,20 +3536,34 @@ function newAppendix(contractId) {
         + (r.repriced_orders && r.repriced_orders.length ? '. Đơn đặt hàng cập nhật đơn giá mới: ' + r.repriced_orders.join(', ') : '') + '.'); }
   });
 }
+// Form nghiệm thu: HĐ theo tỷ lệ % → giá trị đợt = tỷ lệ × giá trị cơ sở của đợt (gõ là tính ngay), VAT theo thuế suất HĐ.
+function pctAccSync(form, fill) {
+  const F = form.elements, c = L.contract(F.contract_id.value), on = isPctC(c);
+  qsa('[data-group="pctv"]', form).forEach(x => x.hidden = !on);
+  if (!on) return;
+  F.pct_rate_view.value = pctValText(c);
+  if (!form._pctBound) { form._pctBound = 1; form.addEventListener('input', e => { if (e.target.name === 'pct_base') pctAccSync(form, true); }); }
+  const b = parseMoney(F.pct_base.value);
+  if (fill && b !== '') { const v = Math.round(N(b) * N(c.value_rate) / 100); setMoney(F.value_excl_vat, v); setMoney(F.vat_amount, Math.round(v * N(c.vat_rate) / 100));
+    F.value_excl_vat.dispatchEvent(new Event('input', {bubbles: true})); }
+}
 function newAcceptance(contractId) {
   const opts = contractOptions(c => ['ACTIVE','COMPLETED'].includes(c.status)); // chỉ HĐ đã duyệt
   const kindToggle = form => { const F = form.elements, stl = F.acceptance_kind.value === 'SETTLEMENT', liq = stl && F.liquidate.value === '1';
     qsa('[data-group="stl"]', form).forEach(x => x.hidden = !stl); qsa('[data-group="liq"]', form).forEach(x => x.hidden = !liq);
     if (stl && !F.warranty_months.value) { const c = L.contract(F.contract_id.value); if (c) F.warranty_months.value = N(c.warranty_months); }
     if (stl && !F.completion_type.value) { const c = L.contract(F.contract_id.value); F.completion_type.value = c && c.contract_type === 'GOODS' ? 'HANDOVER' : 'SETTLEMENT'; } };
-  openForm({title: 'Tạo đợt nghiệm thu', submit: 'Lưu nghiệm thu', wide: 1, intro: 'Đợt nghiệm thu <b>không trình riêng</b>: lưu Nháp, sau đó lập <b>Đề nghị thanh toán</b> chọn đợt này và trình – Kế toán trưởng soát & duyệt một lần cho cả hai. Chọn <b>Quyết toán</b> cho đợt cuối: nhập luôn thông tin bảo hành (và thanh lý HĐ nếu có). Khi đề nghị kèm đợt quyết toán được duyệt, hợp đồng tự chuyển <b>Hoàn thành</b> (hoặc <b>Đã thanh lý</b>) và tạo nghĩa vụ bảo hành.',
+  openForm({background: true, title: 'Tạo đợt nghiệm thu', submit: 'Lưu nghiệm thu', wide: 1, intro: 'Đợt nghiệm thu <b>không trình riêng</b>: lưu Nháp, sau đó lập <b>Đề nghị thanh toán</b> chọn đợt này và trình – Kế toán trưởng soát & duyệt một lần cho cả hai. Chọn <b>Quyết toán</b> cho đợt cuối: nhập luôn thông tin bảo hành (và thanh lý HĐ nếu có). Khi đề nghị kèm đợt quyết toán được duyệt, hợp đồng tự chuyển <b>Hoàn thành</b> (hoặc <b>Đã thanh lý</b>) và tạo nghĩa vụ bảo hành.',
     fields: [
       {name:'acceptance_kind', label:'Loại đợt', type:'select', required:1, value:'ACCEPTANCE', options:[['ACCEPTANCE', 'Nghiệm thu'], ['SETTLEMENT', 'Quyết toán (đợt cuối)']]},
       {name:'contract_id', label:'Hợp đồng', type:'combo', required:1, full:1, options: opts, value: contractId, placeholder:'Gõ số HĐ, tên HĐ, đối tác hoặc MST…'},
-      {name:'code_preview', label:'Mã nghiệm thu (tự động)', disabled:1, hint:'Số thứ tự-Số hợp đồng, cấp chính thức khi lưu', init: f => contractId && previewCode(f, 'acceptance_code', contractId)},
+      {name:'code_preview', label:'Mã nghiệm thu (tự động)', disabled:1, hint:'Số thứ tự-Số hợp đồng, cấp chính thức khi lưu', init: f => { if (contractId) previewCode(f, 'acceptance_code', contractId); pctAccSync(f); }},
       {name:'acceptance_date', label:'Ngày nghiệm thu', type:'date', value:today(), required:1},
       {name:'period_from', label:'Kỳ từ ngày', type:'date'}, {name:'period_to', label:'Kỳ đến ngày', type:'date'},
       accDetailField({contract: f => f.elements.contract_id.value}),
+      {type:'section', label:'Tính theo tỷ lệ % của hợp đồng', hint:'Hợp đồng tính giá trị theo tỷ lệ %: nhập giá trị cơ sở của đợt (VD giá trị xây lắp hoàn thành đợt này) → giá trị nghiệm thu = tỷ lệ × giá trị cơ sở', group:'pctv'},
+      {name:'pct_base', label:'Giá trị cơ sở của đợt (₫)', type:'money', min:0, group:'pctv'},
+      {name:'pct_rate_view', label:'Tỷ lệ theo HĐ', disabled:1, group:'pctv'},
       {name:'value_excl_vat', label:'Giá trị trước VAT (₫)', type:'money', required:1, min:0}, {name:'vat_amount', label:'Tiền VAT (₫)', type:'money', value:0, min:0},
       {name:'document_url', label:'Link biên bản (Drive)', full:1},
       {type:'section', label:'Thông tin bảo hành (quyết toán)', hint:'Bảo hành tính từ ngày nghiệm thu quyết toán; áp dụng khi Kế toán trưởng duyệt đợt này', group:'stl'},
@@ -3482,12 +3579,15 @@ function newAcceptance(contractId) {
       {name:'liquidation_file', label:'Biên bản thanh lý đã ký (PDF)', type:'file', full:1, group:'liq'}
     ],
     calc: o => { const c = L.contract(o.contract_id); if (!c) return '<span class="muted">Chọn hợp đồng để xem hạn mức còn lại.</span>';
+      if (openValC(c)) return lineCalc([['Giá trị HĐ', 'Chưa xác định – ' + pctValText(c)], ['Đã nghiệm thu (đã duyệt)', money(c.accepted_value)], ['Đợt này gồm VAT', money(N(o.value_excl_vat) + N(o.vat_amount)), 'total']]);
       const remain = N(c.contract_value) - N(c.accepted_value), v = N(o.value_excl_vat);
       return lineCalc([['Giá trị HĐ điều chỉnh', money(c.contract_value)], ['Đã nghiệm thu (đã duyệt)', money(c.accepted_value)], ['Còn lại', money(remain)],
         ['Đợt này gồm VAT', money(v + N(o.vat_amount)), 'total']].concat(v > remain ? [['⚠ Vượt giá trị còn lại', money(v - remain), 'warn']] : [])); },
     onChange: (e, form) => { if (e.target.name === 'contract_id') { previewCode(form, 'acceptance_code', e.target.value); form.elements.warranty_months.value = ''; form.elements.completion_type.value = ''; }
-      if (['acceptance_kind','liquidate','contract_id'].includes(e.target.name)) kindToggle(form); },
+      if (['acceptance_kind','liquidate','contract_id'].includes(e.target.name)) kindToggle(form);
+      if (['contract_id','pct_base'].includes(e.target.name)) pctAccSync(form, e.target.name === 'pct_base'); },
     onSubmit: async o => {
+      delete o.pct_base; delete o.pct_rate_view;
       if (o.acceptance_kind !== 'SETTLEMENT') ['acceptance_kind','completion_type','warranty_months','retention_amount','warranty_notes','liquidate','liquidation_date','liquidation_no','liquidation_notes','liquidation_file'].forEach(k => delete o[k]);
       else { o.liquidate = o.liquidate === '1'; if (!o.liquidate) ['liquidation_date','liquidation_no','liquidation_notes','liquidation_file'].forEach(k => delete o[k]);
         else if (!o.liquidation_date) throw new Error('Nhập ngày thanh lý.'); }
@@ -3557,7 +3657,7 @@ async function previewCode(form, key, contractId, acceptanceId) {
 }
 // Tải bản đã ký bản cứng (scan PDF): Hợp đồng / Biên bản nghiệm thu. Tải lại = thay bản đang dùng (bản cũ vẫn lưu trên Drive).
 function uploadSigned(type, id, label, hasOld) {
-  openForm({title: (hasOld ? 'Thay ' : 'Tải ') + label + ' đã ký', submit: 'Tải lên',
+  openForm({background: true, title: (hasOld ? 'Thay ' : 'Tải ') + label + ' đã ký', submit: 'Tải lên',
     intro: 'Chọn file PDF bản đã ký bản cứng (scan). ' + (type === 'CONTRACT' ? 'Lưu vào thư mục hồ sơ của hợp đồng trên Drive.' : type === 'CONTRACT_APPENDIX' ? 'Lưu vào thư mục "Phụ lục" của hợp đồng trên Drive.' : 'Lưu vào thư mục "Hồ sơ nghiệm thu" của hợp đồng trên Drive.') +
       (hasOld ? ' Bản trước vẫn được giữ trong tab Hồ sơ.' : ''),
     fields: [{name:'file', label:'File PDF (tối đa ' + MAX_PDF_MB + ' MB)', type:'file', full:1, required:1}],
@@ -3568,7 +3668,7 @@ function uploadSigned(type, id, label, hasOld) {
     }});
 }
 function uploadInvoiceFile(id, no) {
-  openForm({title: 'File hóa đơn ' + no, submit: 'Tải lên', intro: 'Lưu vào thư mục Hóa đơn trên Drive.',
+  openForm({background: true, title: 'File hóa đơn ' + no, submit: 'Tải lên', intro: 'Lưu vào thư mục Hóa đơn trên Drive.',
     fields: [{name:'file', label:'File hóa đơn (PDF, tối đa ' + MAX_PDF_MB + ' MB)', type:'file', full:1, required:1}],
     onSubmit: async o => { if (!o.file) throw new Error('Chưa chọn file PDF.'); await callApi('uploadInvoiceFile', {invoice_id: id, file: o.file}); refresh('Đã tải file hóa đơn ' + no + '.'); }});
 }
@@ -3602,9 +3702,13 @@ function orderPayField(st) {
   const vatOf = () => N((L.contract(st.form.elements.contract_id.value) || {}).vat_rate);
   const ord = () => st.orders.find(o => o.order_id === qs('#ordSel', st.form).value) || null;
   st.orderVal = () => { const o = ord(); if (!o) return null;
-    if (!o.lines.length) { const v = N(parseMoney(qs('#ordVal', st.form) ? qs('#ordVal', st.form).value : 0)); return {excl: v}; }
-    return {excl: qsa('[data-oq]', st.form).reduce((t, el) => { const l = o.lines.find(x => x.boq_id === el.dataset.oq); return t + Math.round(N(parseQty(el.value)) * N(l.unit_price)); }, 0)}; };
-  st.orderIncl = () => { const v = st.orderVal(); if (!v) return 0; return v.excl + Math.round(v.excl * vatOf() / 100); };
+    if (!o.lines.length) { const v = N(parseMoney(qs('#ordVal', st.form) ? qs('#ordVal', st.form).value : 0)); return {excl: v, vat: Math.round(v * vatOf() / 100)}; }
+    // VAT theo thuế suất từng hạng mục (để trống = thuế suất HĐ) – khớp cách máy chủ tính đợt nghiệm thu tự lập.
+    let excl = 0, vat = 0;
+    qsa('[data-oq]', st.form).forEach(el => { const l = o.lines.find(x => x.boq_id === el.dataset.oq), v = Math.round(N(parseQty(el.value)) * N(l.unit_price));
+      excl += v; vat += v * (l.vat_rate === '' || l.vat_rate == null ? vatOf() : N(l.vat_rate)) / 100; });
+    return {excl: excl, vat: Math.round(vat)}; };
+  st.orderIncl = () => { const v = st.orderVal(); if (!v) return 0; return v.excl + v.vat; };
   const draw = () => {
     const o = ord(), box = qs('#ordLines', st.form), pre = st.edit && st.edit.order_acceptance && st.edit.order_acceptance.order_id === (o && o.order_id) ? st.edit.order_acceptance : null;
     if (!o) { box.innerHTML = '<div class="muted small">Không thanh toán theo đơn – chọn đợt nghiệm thu / tiến độ bên dưới (nếu có).</div>'; st.sync(true); return; }
@@ -3620,8 +3724,8 @@ function orderPayField(st) {
   const paint = () => { const o = ord(); if (!o) return;
     o.lines.forEach(l => { const el = qs(`[data-oq="${l.boq_id}"]`, st.form), q = N(parseQty(el.value)), c = qs(`[data-ov="${l.boq_id}"]`, st.form);
       c.innerHTML = q ? nf0.format(Math.round(q * N(l.unit_price))) + (q > l.qty - l.accepted_qty + 1e-9 ? '<div class="sub" style="color:var(--bad)">Vượt SL còn lại của đơn</div>' : '') : ''; });
-    const v = st.orderVal(), vat = Math.round(v.excl * vatOf() / 100), sm = qs('#ordSum', st.form);
-    if (sm) sm.innerHTML = `Đợt theo đơn: trước VAT <b>${esc(money(v.excl))}</b> + VAT ${nf1.format(vatOf())}% <b>${esc(money(vat))}</b> = <b>${esc(money(v.excl + vat))}</b> (tự lập đợt nghiệm thu khi lưu)`;
+    const v = st.orderVal(), vat = v.vat, sm = qs('#ordSum', st.form), mixed = ord() && ord().lines.some(l => l.vat_rate !== '' && l.vat_rate != null && N(l.vat_rate) !== vatOf());
+    if (sm) sm.innerHTML = `Đợt theo đơn: trước VAT <b>${esc(money(v.excl))}</b> + VAT ${mixed ? 'theo từng hạng mục' : nf1.format(vatOf()) + '%'} <b>${esc(money(vat))}</b> = <b>${esc(money(v.excl + vat))}</b> (tự lập đợt nghiệm thu khi lưu)`;
     st.sync(true); };
   st.fillOrders = () => {
     const sel = qs('#ordSel', st.form), keep = st.edit && st.edit.order_acceptance ? st.edit.order_acceptance.order_id : '';
@@ -3794,7 +3898,7 @@ async function newPaymentRequest(contractId, wantDir, scheduleId, edit) {
     form.dataset.dir = IN ? 'IN' : 'OUT';
   };
   const er = edit ? edit.request : null;
-  openForm({title: edit ? 'Sửa ' + (isIn(wantDir) ? 'đề nghị thu ' : 'đề nghị ') + er.request_code : isIn(wantDir) ? 'Lập đề nghị thu (gửi CĐT / Tổng thầu)' : 'Lập đề nghị thanh toán',
+  openForm({background: true, title: edit ? 'Sửa ' + (isIn(wantDir) ? 'đề nghị thu ' : 'đề nghị ') + er.request_code : isIn(wantDir) ? 'Lập đề nghị thu (gửi CĐT / Tổng thầu)' : 'Lập đề nghị thanh toán',
     submit: edit ? 'Lưu & trình lại' : 'Lưu & trình duyệt',
     intro: (edit && edit.last_return ? returnNoteHtml(edit.last_return) : '') + (!edit && !isIn(wantDir) ? payModeSwitch(false) : '') + `<span id="payIntro">${INTRO[isIn(wantDir) ? 'IN' : 'OUT']}</span>`,
     fields: [
@@ -4144,7 +4248,7 @@ async function recordCompletionUi(id) {
 }
 function newWarranty(contractId) {
   const c = L.contract(contractId);
-  openForm({title: 'Thêm nghĩa vụ bảo hành', submit: 'Lưu',
+  openForm({background: true, title: 'Thêm nghĩa vụ bảo hành', submit: 'Lưu',
     fields: [
       {name:'warranty_scope', label:'Phạm vi bảo hành', required:1, full:1}, {name:'start_date', label:'Ngày bắt đầu', type:'date', required:1, value:today()},
       {name:'warranty_months', label:'Số tháng', type:'number', required:1, value:c ? N(c.warranty_months) || 12 : 12, min:1},
@@ -4539,12 +4643,12 @@ function advanceView(d, c, id, canOps) {
   return `<div class="card-body">
     <div class="info-grid">
       <div>Tỷ lệ tạm ứng theo HĐ<b>${a.no_rate ? 'Chưa ghi tỷ lệ' : nfr.format(a.rate) + '%'}</b></div>
-      <div>Hạn mức tạm ứng<b>${money(a.limit)}</b></div>
+      <div>Hạn mức tạm ứng<b>${a.no_limit ? 'Không giới hạn (giá trị HĐ chưa xác định)' : money(a.limit)}</b></div>
       <div>Đã đề nghị tạm ứng<b>${money(a.requested)}</b></div>
       <div>Đã ${IN ? 'nhận' : 'chi'} tạm ứng<b>${money(a.paid)}</b>${N(a.opening) ? `<span class="muted small">gồm ${moneyShort(a.opening)} trước khi dùng hệ thống</span>` : ''}</div>
       <div>Đã thu hồi (trừ vào thanh toán)<b>${money(a.recovered)}</b></div>
       <div>Còn phải thu hồi<b style="color:${N(a.balance) ? 'var(--warn)' : 'inherit'}">${money(a.balance)}</b></div>
-      <div>Còn được đề nghị tạm ứng<b>${money(a.available)}</b></div>
+      <div>Còn được đề nghị tạm ứng<b>${a.no_limit ? '—' : money(a.available)}</b></div>
       <div>Bảo lãnh tạm ứng còn hiệu lực<b style="color:${warnGua ? 'var(--bad)' : 'inherit'}">${a.guarantee_count ? money(a.guarantee_amount) : 'Chưa có'}</b>${warnGua ? '<span class="muted small" style="color:var(--bad)">thấp hơn số đã tạm ứng</span>' : ''}</div>
     </div></div>
     ${canOps ? `<div class="toolbar">${canRole('CONTRACT','ACCOUNTANT') ? `<button class="btn sm" onclick="newAdvanceRequest('${esc(id)}')">${icon('plus')} Lập đề nghị tạm ứng</button>` : ''}
@@ -4583,14 +4687,14 @@ async function startAdvanceRequest(contractId) {
 function newAdvanceRequest(contractId, edit) {
   const c = L.contract(contractId) || {}, IN = isIn(c.contract_direction), er = edit ? edit.request : null;
   let a = (S.curAdvance && S.curAdvance.contract_id === contractId) ? Object.assign({}, S.curAdvance.a) : null;
-  if (a && er) a.available = N(a.available) + N(er.gross_amount); // sửa: phần của chính đề nghị được cộng trả lại
+  if (a && er && !a.no_limit) a.available = N(a.available) + N(er.gross_amount); // sửa: phần của chính đề nghị được cộng trả lại
   const sp = supOfId(c.supplier_id);
   openForm({title: (er ? 'Sửa đề nghị tạm ứng ' + er.request_code : 'Lập đề nghị tạm ứng – HĐ ' + (c.contract_code || '')), submit: er ? 'Lưu & trình lại' : 'Lưu & trình duyệt',
-    intro: (er && edit.last_return ? returnNoteHtml(edit.last_return) + '<br>' : '') + (a ? `Hạn mức <b>${money(a.limit)}</b>${a.no_rate ? ' (HĐ chưa ghi tỷ lệ tạm ứng – tối đa giá trị HĐ)' : ' = ' + nfr.format(a.rate) + '% giá trị HĐ gồm VAT'} · còn được đề nghị <b>${money(a.available)}</b>. ` : '')
+    intro: (er && edit.last_return ? returnNoteHtml(edit.last_return) + '<br>' : '') + (a && a.no_limit ? 'HĐ tính theo tỷ lệ %, giá trị chưa xác định – <b>không giới hạn</b> hạn mức tạm ứng theo hệ thống. ' : a ? `Hạn mức <b>${money(a.limit)}</b>${a.no_rate ? ' (HĐ chưa ghi tỷ lệ tạm ứng – tối đa giá trị HĐ)' : ' = ' + nfr.format(a.rate) + '% giá trị HĐ gồm VAT'} · còn được đề nghị <b>${money(a.available)}</b>. ` : '')
       + 'Đi cùng luồng: Kế toán trưởng duyệt → Chờ chi → In Giấy đề nghị tạm ứng → Kế toán ghi nhận chi. Khoản tạm ứng được thu hồi dần trong các lần thanh toán sau.'
       + (!IN && a && !a.guarantee_count ? '<br><b style="color:var(--warn)">Chưa có bảo lãnh tạm ứng còn hiệu lực</b> – thêm ở tab Bảo lãnh nếu HĐ yêu cầu.' : ''),
     fields: [
-      {name:'gross_amount', label:'Số tiền tạm ứng (₫)', type:'money', required:1, value: er ? er.gross_amount : a ? a.available : '', min:0},
+      {name:'gross_amount', label:'Số tiền tạm ứng (₫)', type:'money', required:1, value: er ? er.gross_amount : a && !a.no_limit ? a.available : '', min:0},
       {name:'request_date', label:'Ngày đề nghị', type:'date', value: er ? String(er.request_date || '').substring(0, 10) : today(), required:1},
       {name:'due_date', label:'Hạn chi tạm ứng', type:'date', value: er ? String(er.due_date || '').substring(0, 10) : ''},
       {name:'description', label:'Nội dung', type:'textarea', full:1, value: er ? er.description : 'Tạm ứng theo Hợp đồng số ' + (c.contract_code || '')},
@@ -4973,7 +5077,7 @@ function proposalTable(rows) {
 }
 function newProposal(contractId) {
   const c = L.contract(contractId);
-  openForm({title: 'Thêm tờ trình – ' + (c ? c.contract_code : ''), submit: 'Lưu tờ trình', intro: 'File PDF được lưu vào thư mục Tờ trình trên Google Drive.',
+  openForm({background: true, title: 'Thêm tờ trình – ' + (c ? c.contract_code : ''), submit: 'Lưu tờ trình', intro: 'File PDF được lưu vào thư mục Tờ trình trên Google Drive.',
     fields: [
       {name:'proposal_type', label:'Loại tờ trình', type:'select', required:1, full:1, options:Object.entries(S.boot.proposalTypes || {}), value:'CONTRACT'},
       {name:'proposal_no', label:'Số tờ trình', required:1}, {name:'proposal_date', label:'Ngày tờ trình', type:'date', required:1, value: today()},
@@ -4989,7 +5093,7 @@ function newProposal(contractId) {
 function editAcceptance(id) {
   const a = (S.accRows || {})[id]; if (!a) return toast('Không tìm thấy đợt nghiệm thu – tải lại trang.', true);
   const c = L.contract(a.contract_id);
-  openForm({title: 'Sửa nghiệm thu – ' + a.acceptance_code, submit: 'Lưu thay đổi', wide: 1,
+  openForm({background: true, title: 'Sửa nghiệm thu – ' + a.acceptance_code, submit: 'Lưu thay đổi', wide: 1,
     intro: a.status === 'APPROVED' ? '<b>Đợt đã duyệt</b> (kể cả đã đề nghị / đã thanh toán): sửa được khối lượng chi tiết, <b>bắt buộc ghi lý do</b>. Lũy kế không vượt khối lượng HĐ; giá trị gồm VAT sau khi sửa không thấp hơn số đã đề nghị thanh toán. Lưu Lịch sử sửa và thông báo Kế toán trưởng.' : 'Sửa xong bấm <b>Trình duyệt</b> để gửi Kế toán trưởng.',
     fields: [
       {name:'acceptance_date', label:'Ngày nghiệm thu', type:'date', required:1, value:a.acceptance_date},
@@ -6011,8 +6115,12 @@ function boqField(opts) {
       ${opts.opening ? `<td class="num">${qtyInput('opening_qty', N(b.opening_qty) || '')}</td>` : ''}
       <td class="num"><input class="f money" type="text" inputmode="numeric" autocomplete="off" data-money data-k="unit_price" value="${esc(fmtMoneyText(b.unit_price))}" ${locked && !opts.priceOpen ? 'disabled title="Đã có nghiệm thu – đổi đơn giá bằng phụ lục"' : locked ? 'title="Đã có nghiệm thu: đơn giá mới áp cho đợt nghiệm thu / đơn đặt hàng sau"' : ''}></td>
       <td class="num" data-v></td>
+      ${opts.vat ? `<td class="num"><input class="f vat-in" type="number" min="0" max="100" step="any" inputmode="decimal" data-k="vat_rate" value="${b.vat_rate === '' || b.vat_rate == null ? '' : esc(b.vat_rate)}" placeholder="${esc(nf1.format(defVat()))}" title="Thuế suất GTGT của hạng mục (%). Để trống = theo thuế suất của hợp đồng (${esc(nf1.format(defVat()))}%)"></td>` : ''}
       <td>${locked ? '' : `<button type="button" class="icon-btn sm" data-rm title="Bỏ hạng mục">${icon('x')}</button>`}</td></tr>`;
   };
+  // Thuế suất GTGT mặc định của dòng = thuế suất của hợp đồng (ô "Thuế suất VAT" trên form, hoặc số cố định khi sửa bảng hạng mục).
+  const defVat = () => { const v = typeof opts.vat === 'function' ? opts.vat(form) : opts.vat; return v === '' || v == null || isNaN(v) ? 0 : Number(v); };
+  const lineVat = b => b.vat_rate === '' || b.vat_rate == null || isNaN(b.vat_rate) ? defVat() : Number(b.vat_rate);
   const html = () => `<div class="boq-ed">
       <div class="boq-pick"><label class="search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <input id="boqQ" placeholder="Tìm hạng mục trong dự toán: mã hiệu, nội dung, nhóm…" autocomplete="off"></label>
@@ -6021,15 +6129,18 @@ function boqField(opts) {
         <button type="button" class="btn sm ghost" id="boqFree">${icon('plus')} Dòng ngoài dự toán</button></div>
       <div class="muted small" id="boqInfo"></div>
       <div class="boq-res" id="boqRes" hidden></div>
-      <div class="table-wrap boq-tbl"><table><thead><tr><th class="num" style="width:36px">#</th><th>Hạng mục</th><th>ĐVT</th><th class="num">KL hợp đồng</th>${opts.opening ? '<th class="num" title="Khối lượng đã nghiệm thu bằng các đợt nhập tổng tiền, trước khi nghiệm thu chi tiết">KL đã NT trước</th>' : ''}<th class="num">Đơn giá HĐ (₫)</th><th class="num">Thành tiền</th><th></th></tr></thead><tbody id="boqBody"></tbody></table></div>
+      <div class="table-wrap boq-tbl"><table><thead><tr><th class="num" style="width:36px">#</th><th>Hạng mục</th><th>ĐVT</th><th class="num">KL hợp đồng</th>${opts.opening ? '<th class="num" title="Khối lượng đã nghiệm thu bằng các đợt nhập tổng tiền, trước khi nghiệm thu chi tiết">KL đã NT trước</th>' : ''}<th class="num">Đơn giá HĐ (₫)</th><th class="num">Thành tiền</th>${opts.vat ? '<th class="num" title="Thuế suất GTGT từng hạng mục. Để trống = theo thuế suất của hợp đồng">Thuế GTGT (%)</th>' : ''}<th></th></tr></thead><tbody id="boqBody"></tbody></table></div>
       <div class="boq-foot">${opts.opening ? `<button type="button" class="btn sm ghost" id="boqOpenFill" style="margin-right:auto" title="Khối lượng đã nghiệm thu trước = KL hợp đồng × (giá trị các đợt nghiệm thu tổng tiền ÷ tổng giá trị hạng mục)">Điền KL đã NT trước theo tỷ lệ</button>` : ''}<span id="boqSum"></span></div></div>`;
   let root, form, recalc;
   const readRow = tr => { const b = st.lines[Number(tr.dataset.i)];
-    qsa('[data-k]', tr).forEach(el => { const k = el.dataset.k; b[k] = k === 'contract_qty' || k === 'opening_qty' ? parseQty(el.value) : k === 'unit_price' ? parseMoney(el.value) : el.value.trim(); }); };
+    qsa('[data-k]', tr).forEach(el => { const k = el.dataset.k; b[k] = k === 'contract_qty' || k === 'opening_qty' ? parseQty(el.value) : k === 'unit_price' ? parseMoney(el.value)
+      : k === 'vat_rate' ? (el.value.trim() === '' ? '' : Number(String(el.value).replace(',', '.'))) : el.value.trim(); }); };
   const paint = () => {
-    let total = 0;
+    let total = 0, vatSum = 0; const rates = {};
     qsa('#boqBody tr', root).forEach(tr => {
       const b = st.lines[Number(tr.dataset.i)], v = Math.round(N(b.contract_qty) * N(b.unit_price)); total += v;
+      if (opts.vat) { const r = lineVat(b); vatSum += v * r / 100; rates[r] = (rates[r] || 0) + v;
+        const vi = qs('[data-k=vat_rate]', tr); if (vi) { vi.placeholder = nf1.format(defVat()); vi.classList.toggle('bad', b.vat_rate !== '' && b.vat_rate != null && (isNaN(b.vat_rate) || b.vat_rate < 0 || b.vat_rate > 100)); } }
       qs('[data-v]', tr).textContent = nf0.format(v);
       const e = b.estimate_item_id ? estOf(b.estimate_item_id) : null, w = qs('[data-warn]', tr);
       const bad = (b.contract_qty === '' || isNaN(b.contract_qty) || !(N(b.contract_qty) > 0)) && b.contract_qty !== '';
@@ -6041,8 +6152,12 @@ function boqField(opts) {
       else w.innerHTML = b.estimate_item_id || b.material_code ? '' : '<span class="pill neu">Ngoài dự toán</span>';
     });
     const openVal = opts.opening ? st.lines.reduce((s, b) => s + Math.round(N(b.opening_qty) * N(b.unit_price)), 0) : 0, lg = opts.opening ? N(opts.opening.legacy) : 0;
-    qs('#boqSum', root).innerHTML = (st.lines.length ? `<b>${st.lines.length}</b> hạng mục · tổng <b>${esc(money(total))}</b>` : '<span class="muted">Chưa có hạng mục.</span>')
+    const rk = Object.keys(rates);
+    qs('#boqSum', root).innerHTML = (st.lines.length ? `<b>${st.lines.length}</b> hạng mục · tổng <b>${esc(money(total))}</b>`
+        + (opts.vat ? ` · VAT <b>${esc(money(Math.round(vatSum)))}</b>${rk.length > 1 ? ` <span class="muted">(${rk.sort((a, b) => a - b).map(r => nf1.format(Number(r)) + '%: ' + esc(moneyShort(rates[r]))).join(' · ')})</span>` : ''} · gồm VAT <b>${esc(money(total + Math.round(vatSum)))}</b>` : '')
+      : '<span class="muted">Chưa có hạng mục.</span>')
       + (opts.opening ? `<br><span class="${openVal > lg * 1.01 + 1000 ? 'bad' : 'muted'}">KL đã NT trước: <b>${esc(money(openVal))}</b> / các đợt nghiệm thu tổng tiền <b>${esc(money(lg))}</b>${Math.abs(lg - openVal) > 1000 ? ' · chênh ' + esc(money(lg - openVal)) : ' · khớp'}</span>` : '');
+    st.vatSum = vatSum; st.total = total; st.mixed = opts.vat ? st.lines.some(b => b.vat_rate !== '' && b.vat_rate != null && !isNaN(b.vat_rate) && Number(b.vat_rate) !== defVat()) : false;
     if (opts.onTotal) opts.onTotal(total, st.lines.length, form);
     if (recalc) recalc();
   };
@@ -6106,7 +6221,7 @@ function boqField(opts) {
       drawLines(); search();
     } catch (e) { info.textContent = e.message; }
   };
-  return {type: 'custom', name: 'boq',
+  return {type: 'custom', name: 'boq', vatInfo: () => opts.vat && st.lines.length ? {vat: Math.round(st.vatSum || 0), total: st.total || 0, mixed: !!st.mixed} : null,
     render: () => html(),
     init: (f, rc) => {
       form = f; recalc = rc; root = qs('.boq-ed', f);
@@ -6186,6 +6301,7 @@ function boqField(opts) {
       body.addEventListener('input', e => { const tr = e.target.closest('tr'); if (!tr) return; if (e.target.matches('[data-money]')) formatMoneyEl(e.target); readRow(tr); paint(); });
       body.addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (!b) return; st.lines.splice(Number(b.closest('tr').dataset.i), 1); drawLines(); });
       // Đổi dự án (form tạo HĐ): hạng mục dự toán cũ không còn hợp lệ.
+      if (opts.vat && typeof opts.vat === 'function') f.addEventListener('input', e => { if (e.target.name === 'vat_rate') paint(); });
       f.addEventListener('change', e => { if (e.target.name === 'contract_type' && typeof opts.material === 'function') { if (matMode() !== st.mat) { modeUi(); search(); } return; }
         if (e.target.name !== 'project_id') return;
         const n = st.lines.filter(b => b.estimate_item_id).length;
@@ -6199,7 +6315,8 @@ function boqField(opts) {
       if (!b.estimate_item_id && !String(b.unit || '').trim()) throw new Error(label + ': nhập đơn vị tính.');
       if (b.contract_qty === '' || isNaN(b.contract_qty) || !(N(b.contract_qty) > 0)) throw new Error(label + ': khối lượng hợp đồng phải lớn hơn 0.');
       if (opts.opening && (isNaN(b.opening_qty) || N(b.opening_qty) < 0)) throw new Error(label + ': khối lượng đã nghiệm thu trước không hợp lệ.');
-      return {boq_id: b.boq_id || '', estimate_item_id: b.estimate_item_id || '', material_code: b.material_code || '', item_code: b.item_code || '', item_name: b.item_name, unit: b.unit,
+      if (opts.vat && b.vat_rate !== '' && b.vat_rate != null && (isNaN(b.vat_rate) || b.vat_rate < 0 || b.vat_rate > 100)) throw new Error(label + ': thuế suất GTGT phải từ 0 đến 100%.');
+      return {...(opts.vat ? {vat_rate: b.vat_rate === '' || b.vat_rate == null ? '' : Number(b.vat_rate)} : {}), boq_id: b.boq_id || '', estimate_item_id: b.estimate_item_id || '', material_code: b.material_code || '', item_code: b.item_code || '', item_name: b.item_name, unit: b.unit,
         contract_qty: N(b.contract_qty), unit_price: N(b.unit_price), notes: b.notes || '', opening_qty: N(b.opening_qty) || ''};
     })};
 }
@@ -6223,6 +6340,7 @@ function boqView(d, c, id, canEdit) {
       {h:'KL hợp đồng', num:1, f:b => `${Q(b.contract_qty)} <span class="muted">${esc(b.unit)}</span>`},
       {h:'Đơn giá', num:1, f:b => nf0.format(b.unit_price)},
       {h:'Thành tiền', num:1, f:b => M(b.line_value)},
+      ...(rows.some(b => b.vat_rate !== '' && b.vat_rate != null) ? [{h:'Thuế GTGT', num:1, f:b => b.vat_rate !== '' && b.vat_rate != null ? nf1.format(N(b.vat_rate)) + '%' : `<span class="muted">${nf1.format(N(c.vat_rate))}%</span>`}] : []),
       {h:'Đã nghiệm thu', num:1, f:b => N(b.accepted_qty) ? `${Q(b.accepted_qty)}<div class="sub">${esc(moneyShort(b.accepted_value))}${N(b.opening_qty) ? ' · gồm ' + Q(b.opening_qty) + ' trước chi tiết' : ''}</div>` : '<span class="muted">—</span>'},
       {h:'Đang chờ duyệt', num:1, f:b => N(b.committed_qty) - N(b.accepted_qty) > 0 ? Q(N(b.committed_qty) - N(b.accepted_qty)) : '<span class="muted">—</span>'},
       {h:'Còn lại', num:1, f:b => N(b.remain_qty) > 0 ? Q(b.remain_qty) : '<span class="pill ok">Đủ KL</span>'},
@@ -6234,11 +6352,11 @@ function editBoq() {
   const isEdit = (d.boq || []).length > 0, mat = materialType(c.contract_type);
   const legacy = (d.acceptances || []).filter(a => ['DRAFT','PENDING','APPROVED'].includes(a.status) && !N(a.detail_count)).reduce((s, a) => s + N(a.value_excl_vat), 0);
   const hasOpen = (d.boq || []).some(b => N(b.opening_qty) > 0);
-  const fields = [boqField({project: () => c.project_id, contractId: c.contract_id, lines: d.boq || [], material: mat, opening: legacy > 0 || hasOpen ? {legacy} : null})];
+  const fields = [boqField({project: () => c.project_id, contractId: c.contract_id, lines: d.boq || [], material: mat, vat: N(c.vat_rate), opening: legacy > 0 || hasOpen ? {legacy} : null})];
   // Sửa bảng đã có: Quản lý HĐ tự sửa (không phê duyệt) – bắt buộc lý do + file căn cứ.
   if (isEdit) fields.push({type:'section', label:'Căn cứ sửa', hint:'Bắt buộc khi sửa bảng hạng mục đã có – lưu vào Lịch sử sửa'},
     {name:'edit_reason', label:'Lý do sửa', type:'textarea', required:1, full:1}, editFileField('bảng hạng mục'));
-  openForm({title: 'Hạng mục hợp đồng – ' + c.contract_code, submit: 'Lưu hạng mục', wide: 1,
+  openForm({background: true, title: 'Hạng mục hợp đồng – ' + c.contract_code, submit: 'Lưu hạng mục', wide: 1,
     intro: (isEdit ? 'Sửa khối lượng / đơn giá / thêm bớt hạng mục khi nhập sai hoặc có căn cứ – bắt buộc lý do và file căn cứ. Hạng mục đã nghiệm thu không giảm dưới KL đã nghiệm thu, không đổi đơn giá (điều chỉnh giá: lập <b>Phụ lục</b>). ' : '')
       + (legacy > 0 ? `<b>HĐ đã nghiệm thu ${money(legacy)} bằng tổng tiền</b> (chưa chi tiết): ghi <b>KL đã NT trước</b> của từng hạng mục (theo biên bản cũ, hoặc bấm <i>Điền theo tỷ lệ</i>) để khối lượng còn được nghiệm thu tính đúng. Tổng giá trị KL đã NT trước không vượt ${money(legacy)}.<br>` : '')
       + (mat ? `Loại hợp đồng này chọn hạng mục từ <b>Danh mục VT+HH</b>, ghi số lượng và đơn giá theo hợp đồng. Tổng không vượt giá trị HĐ trước VAT <b>${money(c.contract_value)}</b>.` : `Chọn hạng mục từ dự toán dự án <b>${esc(L.project(c.project_id))}</b>, ghi khối lượng và đơn giá theo hợp đồng. Tổng không vượt giá trị HĐ trước VAT <b>${money(c.contract_value)}</b> (tăng qua Phụ lục). Vượt khối lượng dự toán: vẫn lưu, có cảnh báo.`),
@@ -6283,11 +6401,12 @@ function accDetailField(opts) {
     if (!on()) { const x = lab && qs('[data-acc-h]', lab); if (x) x.remove(); }
   };
   const paint = () => {
-    let total = 0, bad = 0, vari = 0;
+    let total = 0, bad = 0, vari = 0, vatT = 0;
     qsa('tbody tr', root).forEach(tr => {
       const b = st.lines[Number(tr.dataset.i)], q = parseQty(qs('input[data-k=qty]', tr).value), rem = N(b.contract_qty) - N(b.prev_qty);
       const pin = qs('[data-price]', tr), price = EST() && pin ? N(parseMoney(pin.value)) : N(b.unit_price);
       b.cur = q; b.curPrice = price; const v = q === '' || isNaN(q) ? 0 : Math.round(q * price); total += v;
+      vatT += v * (b.vat_rate === '' || b.vat_rate == null ? st.rate : N(b.vat_rate)) / 100;  // thuế suất GTGT từng hạng mục
       qs('[data-v]', tr).textContent = v ? nf0.format(v) : '';
       const overQ = q !== '' && !isNaN(q) && q > rem + 1e-6, invalid = q !== '' && (isNaN(q) || q < 0);
       const varRow = EST() && q !== '' && !invalid && (overQ || Math.abs(price - N(b.unit_price)) > 0.5);
@@ -6299,7 +6418,7 @@ function accDetailField(opts) {
     qs('#adSum', root).innerHTML = `Đợt này: <b>${esc(money(total))}</b>${bad ? ` · <span class="bad">${bad} hạng mục vượt khối lượng còn lại</span>` : ''}${vari ? ` · <span style="color:var(--warn)">${vari} hạng mục khác hợp đồng (vượt KL / đổi đơn giá) – cần lý do</span>` : ''}`;
     const vr = qs('#adVar', root); if (vr) vr.hidden = !vari || !!opts.acceptanceId;
     if (on()) { setMoney(form.elements.value_excl_vat, total);
-      if (!st.vatManual && (!st.vatTouched || st.qtyEdited) && form.elements.vat_amount) setMoney(form.elements.vat_amount, Math.round(total * st.rate / 100)); }
+      if (!st.vatManual && (!st.vatTouched || st.qtyEdited) && form.elements.vat_amount) setMoney(form.elements.vat_amount, Math.round(vatT)); }
     if (recalc) recalc();
   };
   const draw = () => {
