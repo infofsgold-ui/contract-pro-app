@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-build="3544f708c4" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="vi" data-build="9de4483b7a" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Contract Pro</title>
 <meta name="theme-color" content="#efeee7">
@@ -892,7 +892,7 @@ input.f.ro{background:var(--surface-3);color:var(--text-2)}
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts"></div>
 <script>
-window.CMP_BUILD = "3544f708c4";
+window.CMP_BUILD = "9de4483b7a";
 window.CMP_API_URL = "https://script.google.com/macros/s/AKfycbzIXM_b0CbZELvNOamNOFe6tr680EO6qqebVB4QXlrVix1IrsRdfrxKp_sfOFSerFnB0g/exec";
 window.google = { script: { get run() {
   let ok = function () {}, fail = function () {};
@@ -2111,7 +2111,7 @@ PAGES.payments = function () {
   const pui = S.ui.payments || (S.ui.payments = {status: '', q: '', dir: ''}), pdir = pui.dir || '';
   const vv = pdir === 'IN' ? 'thu' : pdir === 'OUT' ? 'chi' : 'chi / thu';
   serverListPage({key: 'payments', table: 'PAYMENT_REQUEST', dirs: 1, redraw: () => PAGES.payments(), title: 'Thanh toán – Thu & Chi', desc: '<b>Chi</b>: HĐ đầu ra (trả NCC / thầu phụ). <b>Thu</b>: HĐ đầu vào (CĐT / Tổng thầu trả cho mình). Lập đề nghị → Kế toán trưởng duyệt → KTT giao việc chi cho Kế toán / Thủ quỹ → người được giao chi (một hoặc nhiều lần), ghi nhận từng lần → bấm Hoàn thành. Thực trả theo đề nghị = giá trị đề nghị − thu hồi tạm ứng − giữ lại bảo hành − khấu trừ khác; số chi thực tế có thể khác đề nghị.',
-    action: importBtn('ADVANCE', 'Nhập tạm ứng từ Excel') + (canRole('CONTRACT','ACCOUNTANT') ? `<button class="btn ghost" onclick="startAdvanceRequest()">${icon('plus')} Lập đề nghị tạm ứng</button><button class="btn ghost" onclick="newPaymentRequest('', 'IN')">${icon('plus')} Lập đề nghị thu</button><button class="btn" onclick="newPaymentRequest('', 'OUT')">${icon('plus')} Lập đề nghị thanh toán</button>` : ''),
+    action: importBtn('ADVANCE', 'Nhập tạm ứng từ Excel') + importBtn('PAYMENT', 'Nhập thu / chi từ Excel') + (canRole('CONTRACT','ACCOUNTANT') ? `<button class="btn ghost" onclick="startAdvanceRequest()">${icon('plus')} Lập đề nghị tạm ứng</button><button class="btn ghost" onclick="newPaymentRequest('', 'IN')">${icon('plus')} Lập đề nghị thu</button><button class="btn" onclick="newPaymentRequest('', 'OUT')">${icon('plus')} Lập đề nghị thanh toán</button>` : ''),
     assigns: canRole('CHIEF_ACCOUNTANT') ? [['', 'Mọi người'], ['NONE', 'Chưa giao người chi']] : role() === 'ACCOUNTANT' ? [['', 'Tất cả'], ['MINE', 'Giao cho tôi']] : null,
     statuses: ['PENDING','APPROVED','PART_PAID','PAID','DRAFT','REJECTED'], labels: {DRAFT: 'Nháp', PENDING: 'Chờ duyệt', APPROVED: 'Chờ ' + vv, PART_PAID: pdir === 'IN' ? 'Thu một phần' : pdir === 'OUT' ? 'Chi một phần' : 'Một phần', PAID: 'Đã ' + vv, REJECTED: 'Từ chối'}, render: r => paymentTable(r, null, false),
     after: `<div class="card" style="margin-top:14px"><div class="card-head"><h2>Giao dịch ${vv} tiền gần đây</h2><small id="txCount"></small></div><div id="txRecent">${skeletonRows(4)}</div></div>`,
@@ -2645,7 +2645,8 @@ function importBtn(entity, label) {
 // Ghi chú cách ghi nhận dữ liệu nhập (file mẫu + hộp thoại nhập).
 const IMPORT_NOTE = {
   SUPPLIER: '',
-  ADVANCE: 'Mỗi dòng là một khoản tạm ứng ĐÃ chi (HĐ đầu ra) hoặc ĐÃ nhận (HĐ đầu vào), ghi vào số dư tạm ứng của hợp đồng (tab Tạm ứng) để các lần thanh toán sau trừ Thu hồi tạm ứng. Không qua phê duyệt. Dòng trùng HĐ + ngày + số tiền đã có sẽ bị bỏ qua.'
+  ADVANCE: 'Mỗi dòng là một đề nghị tạm ứng (mã TU…) – CHI cho NCC (HĐ đầu ra) hoặc THU từ CĐT (HĐ đầu vào), kiểm tra hạn mức như khi lập tay. Cột Trạng thái: Nháp / Trình duyệt (gửi Kế toán trưởng) / Đã duyệt (hồ sơ đã duyệt ngoài hệ thống – Kế toán trưởng, Quản trị); có Số tiền đã thanh toán thì ghi nhận luôn số đã chi / đã thu. Dòng trùng HĐ + ngày đề nghị + số tiền đã có sẽ bị chặn.',
+  PAYMENT: 'Mỗi dòng là một đề nghị thanh toán theo hợp đồng – CHI (HĐ đầu ra) hoặc THU (HĐ đầu vào), kiểm tra đợt nghiệm thu, thu hồi tạm ứng, đơn vị hưởng như khi lập tay. Cột Trạng thái: Nháp / Trình duyệt (gửi Kế toán trưởng) / Đã duyệt (hồ sơ đã duyệt ngoài hệ thống – Kế toán trưởng, Quản trị); có Số tiền đã thanh toán thì ghi nhận luôn số đã chi / đã thu. Dòng trùng HĐ + ngày đề nghị + số tiền đã có sẽ bị chặn.'
 };
 const importNote = e => e in IMPORT_NOTE ? IMPORT_NOTE[e] : 'Dữ liệu được tạo ở trạng thái Nháp, sau đó trình duyệt như khi nhập tay.';
 // So khớp tiêu đề cột: bỏ dấu, chữ thường, bỏ ký tự đặc biệt ("Mã NCC *" = "ma ncc").
@@ -2714,9 +2715,13 @@ async function downloadTemplate(entity) {
     lists.push(['SỐ HỢP ĐỒNG (đã duyệt)', 'Tên hợp đồng', 'Còn được nghiệm thu (₫)'],
       ...(S.boot.contracts || []).filter(c => !['DRAFT','TERMINATED','CLOSED'].includes(c.status)).map(c => [c.contract_code, c.contract_name, Math.max(0, N(c.contract_value) - N(c.accepted_value))]));
   }
-  if (entity === 'ADVANCE') {
+  if (entity === 'ADVANCE' || entity === 'PAYMENT') {
     lists.push(['SỐ HỢP ĐỒNG', 'Tên hợp đồng', 'Thu / Chi', 'Tỷ lệ tạm ứng (%)', 'Đối tác'],
-      ...(S.boot.contracts || []).filter(c => !['TERMINATED','CLOSED'].includes(c.status)).map(c => [c.contract_code, c.contract_name, isIn(c.contract_direction) ? 'Thu' : 'Chi', N(c.advance_rate) || '', L.supplier(c.supplier_id)]));
+      ...(S.boot.contracts || []).filter(c => !['TERMINATED','CLOSED'].includes(c.status)).map(c => [c.contract_code, c.contract_name, isIn(c.contract_direction) ? 'Thu' : 'Chi', N(c.advance_rate) || '', L.supplier(c.supplier_id)]), []);
+    const ba = (lk.bankAccounts || []).filter(a => a.status === 'ACTIVE' && a.account_no);
+    if (ba.length) lists.push(['SỐ TK NHẬN TIỀN (đề nghị THU)', 'Ngân hàng', 'Pháp nhân'], ...ba.map(a => [a.account_no, a.bank_name, a.company_id]), []);
+    lists.push(['TRẠNG THÁI', 'Ý nghĩa'], ['Nháp', 'Lưu nháp, người lập trình duyệt sau'], ['Trình duyệt', 'Gửi Kế toán trưởng duyệt ngay'],
+      ['Đã duyệt', 'Hồ sơ đã duyệt ngoài hệ thống (Kế toán trưởng / Quản trị nhập) – kèm Số tiền đã thanh toán nếu đã chi / thu']);
   }
   if (lists.length) { const lws = X.utils.aoa_to_sheet(lists); lws['!cols'] = [{wch: 24}, {wch: 44}, {wch: 22}]; X.utils.book_append_sheet(wb, lws, 'Ma tra cuu'); }
   X.writeFile(wb, 'Mau_nhap_' + spec.sheet + '.xlsx');
