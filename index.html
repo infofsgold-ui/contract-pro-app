@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-build="fa251190ed" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="vi" data-build="24c0c1ae74" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Contract Pro</title>
 <meta name="theme-color" content="#efeee7">
@@ -587,10 +587,12 @@ tbody tr:hover{background:var(--surface-2)}
 /* Bộ lọc Công ty / Dự án cạnh ô tìm kiếm */
 .focus{display:flex;align-items:center;gap:8px;min-width:0}
 .focus:empty{display:none}
-.fsel{position:relative;display:flex;align-items:center;gap:6px;height:42px;padding:0 30px 0 13px;border-radius:var(--pill);background:var(--surface);border:1px solid var(--line);color:var(--muted);max-width:210px;cursor:pointer}
-.fsel svg{width:16px;height:16px;flex:none}
+/* Ô chọn phủ KÍN cả nút (biểu tượng, mũi tên, phần đệm): bấm chỗ nào trên nút cũng mở danh sách.
+   Trước đây ô chọn chỉ rộng bằng dòng chữ – bấm vào biểu tượng / mũi tên / viền (nhất là trên điện thoại) không mở gì. */
+.fsel{position:relative;display:flex;align-items:stretch;height:42px;padding:0;border-radius:var(--pill);background:var(--surface);border:1px solid var(--line);color:var(--muted);max-width:210px;cursor:pointer}
+.fsel svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:16px;height:16px;pointer-events:none}
 .fsel::after{content:"";position:absolute;right:13px;top:50%;width:6px;height:6px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:translateY(-70%) rotate(45deg);pointer-events:none}
-.fsel select{appearance:none;-webkit-appearance:none;border:0;background:none;outline:0;color:var(--text);font-size:13px;min-width:0;max-width:150px;text-overflow:ellipsis;cursor:pointer;padding:0}
+.fsel select{appearance:none;-webkit-appearance:none;border:0;background:none;outline:0;color:var(--text);font-size:13px;min-width:0;max-width:210px;text-overflow:ellipsis;cursor:pointer;padding:0 30px 0 35px;height:100%;border-radius:inherit;font-family:inherit}
 .fsel:focus-within{border-color:var(--text-2);box-shadow:0 0 0 3px var(--accent-soft)}
 .fsel.on{background:var(--lime);border-color:transparent;color:var(--on-lime)}.fsel.on select{color:var(--on-lime);font-weight:600}
 .fclear{width:34px;height:34px}
@@ -599,7 +601,7 @@ tbody tr:hover{background:var(--surface-2)}
 .topbar .presence,.topbar .icon-btn,.topbar .user-chip{flex:none}
 .crumbs{flex:0 1 auto;min-width:40px}
 @media(max-width:1400px){.topbar .presence span:last-child{display:none}.topbar .presence{padding:0 8px 0 6px}}
-@media(max-width:1200px){.topbar .kbd{display:none}.fsel{max-width:180px}.fsel select{max-width:120px}.uc-text{display:none}}
+@media(max-width:1200px){.topbar .kbd{display:none}.fsel{max-width:180px}.fsel select{max-width:180px}.uc-text{display:none}}
 @media(max-width:1000px) and (min-width:761px){.topbar .presence{display:none}}
 @media(max-width:760px){
   .topbar{flex-wrap:wrap}
@@ -890,7 +892,7 @@ input.f.ro{background:var(--surface-3);color:var(--text-2)}
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts"></div>
 <script>
-window.CMP_BUILD = "fa251190ed";
+window.CMP_BUILD = "24c0c1ae74";
 window.CMP_API_URL = "https://script.google.com/macros/s/AKfycbzIXM_b0CbZELvNOamNOFe6tr680EO6qqebVB4QXlrVix1IrsRdfrxKp_sfOFSerFnB0g/exec";
 window.google = { script: { get run() {
   let ok = function () {}, fail = function () {};
