@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-build="ac01cb3e37" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="vi" data-build="ae0310201e" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Contract Pro</title>
 <meta name="theme-color" content="#efeee7">
@@ -707,13 +707,18 @@ tbody tr:hover{background:var(--surface-2)}
   .table-wrap table{min-width:0}
   .table-wrap thead{display:none}
   .table-wrap tbody{display:grid;gap:10px;padding:4px 12px 12px}
-  .table-wrap tr{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:16px;background:var(--surface-2);border-radius:20px}
+  /* 2 cột đều nhau: cột "auto" cũ bị ô nút bấm (nhiều nút) kéo hết chiều rộng → cột trái còn 0px, chữ chồng lên nhau (trang Thanh toán). */
+  .table-wrap tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;padding:16px;background:var(--surface-2);border-radius:20px}
   .card .table-wrap tr{background:var(--bg)}
   .table-wrap td{display:block;padding:0;border:0;font-size:13px;min-width:0}
   .table-wrap td:first-child{grid-column:1/-1;font-size:15px}
   .table-wrap td[data-l]:not(:first-child)::before{content:attr(data-l);display:block;color:var(--muted);font-size:11px;margin-bottom:1px}
   .table-wrap td.num{text-align:left}
   .table-wrap td:empty{display:none}
+  /* Ô thao tác (cột không tiêu đề): một hàng riêng, rộng hết thẻ, nút tự xuống dòng. */
+  .table-wrap td[data-l=""]{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding-top:4px}
+  .table-wrap td[data-l=""]:not(:has(*)){display:none}
+  .table-wrap td{overflow-wrap:anywhere}
   .pager{border-top:0}
   /* Hộp duyệt */
   .page-head h1{display:none}
@@ -880,7 +885,7 @@ input.f.ro{background:var(--surface-3);color:var(--text-2)}
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts"></div>
 <script>
-window.CMP_BUILD = "ac01cb3e37";
+window.CMP_BUILD = "ae0310201e";
 window.CMP_API_URL = "https://script.google.com/macros/s/AKfycbzIXM_b0CbZELvNOamNOFe6tr680EO6qqebVB4QXlrVix1IrsRdfrxKp_sfOFSerFnB0g/exec";
 window.google = { script: { get run() {
   let ok = function () {}, fail = function () {};
@@ -1916,6 +1921,9 @@ function acceptanceTable(rows, inContract) {
       return submitBtn('ACCEPTANCE', a) + (N(a.detail_count) ? `<button class="btn sm ghost" onclick="showAcceptanceDetail('${esc(a.acceptance_id)}')">${icon('sheet')} Chi tiết KL</button>` : '') + (canEdit && a.status === 'APPROVED' ?
         `<button class="btn sm ghost" onclick="editAcceptance('${esc(a.acceptance_id)}')" title="Đợt đã duyệt: sửa được khi ghi lý do; Kế toán trưởng được thông báo">${icon('edit')} Sửa (có lý do)</button>` : '') + (canEdit && a.status !== 'APPROVED' ? `<button class="btn sm ghost" onclick="editAcceptance('${esc(a.acceptance_id)}')">${icon('edit')} Sửa</button>` : '')
         + (canSign ? `<button class="btn sm ghost" onclick="uploadSigned('ACCEPTANCE','${esc(a.acceptance_id)}','biên bản nghiệm thu ${esc(a.acceptance_code)}',${a.signed_file_url ? 1 : 0})">${icon('upload')} ${a.signed_file_url ? 'Thay bản ký' : 'Tải bản ký'}</button>` : '')
+        // Lập đề nghị thanh toán cho đúng đợt này (đợt Nháp: trình cùng đề nghị; đợt đã duyệt: phần còn chưa đề nghị).
+        + (!pending && canRole('CONTRACT','ACCOUNTANT') && ['DRAFT','APPROVED'].includes(a.status) && !a.source_request_id
+          ? `<button class="btn sm" onclick="newPaymentRequest('${esc(a.contract_id)}', '', '', null, '${esc(a.acceptance_id)}')" title="Lập đề nghị thanh toán cho đợt ${esc(a.acceptance_code)}">${icon('plus')} ${isIn(dirOfC(a.contract_id)) ? 'Đề nghị thu' : 'Thanh toán'}</button>` : '')
         + wfActions('ACCEPTANCE', a.acceptance_id, a.status, a.created_by, 'nghiệm thu ' + a.acceptance_code); }}
   ], rows, {empty: 'Chưa có đợt nghiệm thu.'});
 }
@@ -3784,10 +3792,10 @@ function schedRepeater(st) {
       return r;
     })};
 }
-async function newPaymentRequest(contractId, wantDir, scheduleId, edit) {
+async function newPaymentRequest(contractId, wantDir, scheduleId, edit, acceptanceId) {
   if (contractId && !wantDir) wantDir = dirOfC(contractId);
   // Trạng thái chọn đợt nghiệm thu (dùng chung giữa form và danh sách đợt).
-  const st = {rem: [], orders: [], form: null, recalc: () => {}, edit: edit || null, orderIncl: () => 0, fillOrders: () => {}};
+  const st = {rem: [], orders: [], form: null, recalc: () => {}, edit: edit || null, orderIncl: () => 0, fillOrders: () => {}, pickAcc: acceptanceId || '', pickCid: contractId || ''};
   st.list = () => qs('#accList', st.form);
   st.rows = () => qsa('[data-arow]', st.list()).map(row => ({acceptance_id: qs('[data-acc]', row).value, amount: N(parseMoney(qs('[data-amt]', row).value))}));
   st.chosen = () => st.rows().map(r => r.acceptance_id).filter(Boolean);
@@ -3858,7 +3866,11 @@ async function newPaymentRequest(contractId, wantDir, scheduleId, edit) {
     if (!st.form.isConnected || st.form.elements.contract_id.value !== cid) return;
     st.orders = (ab && ab.orders) || [];
     st.layout(); if (st.orders.length) st.fillOrders();
-    if (st.orders.length && !edit && !st.rem.some(a => a.remain > 0.5)) { st.sync(true); return; }
+    // Bấm "Thanh toán" ở dòng nghiệm thu: chọn sẵn đúng đợt đó (bỏ chọn đơn đặt hàng tự gợi ý).
+    const pickA = !edit && st.pickAcc && cid === st.pickCid ? st.rem.find(a => a.acceptance_id === st.pickAcc) : null;
+    if (st.pickAcc && !edit && cid === st.pickCid && !(pickA && pickA.remain > 0.5)) toast('Đợt nghiệm thu này đã được đề nghị thanh toán hết (hoặc đang chờ duyệt cùng đề nghị khác).', true);
+    if (pickA && pickA.remain > 0.5 && qs('#ordSel', st.form) && st.orders.length) { qs('#ordSel', st.form).value = ''; qs('#ordSel', st.form).dispatchEvent(new Event('change')); }
+    if (st.orders.length && !edit && !(pickA && pickA.remain > 0.5) && !st.rem.some(a => a.remain > 0.5)) { st.sync(true); return; }
     if (!edit && st.form.elements.advance_recovery_rate) st.form.elements.advance_recovery_rate.value = N((st.adv || {}).balance) > 0 ? advRateOf(L.contract(cid) || {}) : 0;
     if (edit) {
       // Đang sửa: phần của chính đề nghị này được cộng trả lại vào "còn lại" rồi vẽ lại đúng các đợt đã chọn.
@@ -3874,6 +3886,7 @@ async function newPaymentRequest(contractId, wantDir, scheduleId, edit) {
     // Ưu tiên: đợt tiến độ được bấm từ hợp đồng → HĐ đầu vào có đợt tiến độ đến hạn → đợt nghiệm thu còn giá trị.
     const dueS = st.srem.filter(a => a.remain > 0.5).sort((a, b) => String(a.due_date || '9').localeCompare(String(b.due_date || '9')))[0];
     if (pickSched) st.addS(pickSched);
+    else if (pickA && pickA.remain > 0.5) st.add(pickA.acceptance_id);
     else if (isIn(dirOfC(cid)) && dueS && !st.rem.some(a => a.remain > 0.5)) st.addS(dueS.schedule_id);
     else if (st.rem.some(a => a.remain > 0.5)) st.add(); else st.sync(true);
   };
